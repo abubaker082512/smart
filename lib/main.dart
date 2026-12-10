@@ -24,7 +24,9 @@ Future<void> main() async {
     await Firebase.initializeApp(
       options: kIsWeb ? DefaultFirebaseOptions.web : null,
     );
-  } catch (_) {}
+  } catch (e) {
+    debugPrint('Firebase init error: $e');
+  }
   runApp(const ProviderScope(child: SunmiPosApp()));
 }
 
@@ -43,6 +45,22 @@ class SunmiPosApp extends StatelessWidget {
         useMaterial3: true,
       ),
       initialRoute: isAdminPath ? '/admin' : '/',
+      onGenerateInitialRoutes: (initialRoute) {
+        if (initialRoute.toLowerCase().startsWith('/admin') || isAdminPath) {
+          return [
+            MaterialPageRoute<void>(
+              settings: const RouteSettings(name: '/admin'),
+              builder: (_) => const WebAdminApp(),
+            ),
+          ];
+        }
+        return [
+          MaterialPageRoute<void>(
+            settings: const RouteSettings(name: '/'),
+            builder: (_) => const SplashScreen(),
+          ),
+        ];
+      },
       onGenerateRoute: (settings) {
         final name = settings.name ?? '/';
         if (name.toLowerCase().startsWith('/admin')) {

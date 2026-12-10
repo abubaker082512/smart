@@ -1,7 +1,10 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
+import '../../firebase_options.dart';
 import '../../models/pos_models.dart';
 import '../../utils/pkr_format.dart';
 
@@ -61,6 +64,11 @@ class _WebOwnerAuthScreenState extends State<_WebOwnerAuthScreen> {
       _error = null;
     });
     try {
+      if (Firebase.apps.isEmpty) {
+        await Firebase.initializeApp(
+          options: kIsWeb ? DefaultFirebaseOptions.web : null,
+        );
+      }
       if (_isRegister) {
         await FirebaseAuth.instance.createUserWithEmailAndPassword(
           email: email,
