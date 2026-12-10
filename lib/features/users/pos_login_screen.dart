@@ -47,6 +47,9 @@ class _PosLoginScreenState extends ConsumerState<PosLoginScreen> {
       return;
     }
     ref.read(currentPosUserProvider.notifier).setUser(user);
+    ref.read(syncServiceProvider).flushOutbox().then((_) {
+      if (mounted) ref.read(dataRefreshTickProvider.notifier).bump();
+    });
     Navigator.of(context).pushReplacement(
       MaterialPageRoute<void>(builder: (_) => const PosHomeShell()),
     );

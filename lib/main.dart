@@ -88,6 +88,7 @@ class PosHomeShell extends ConsumerStatefulWidget {
 class _PosHomeShellState extends ConsumerState<PosHomeShell> {
   int _tabIndex = 0;
   StreamSubscription<User?>? _authSub;
+  Timer? _autoSyncTimer;
 
   @override
   void initState() {
@@ -99,11 +100,19 @@ class _PosHomeShellState extends ConsumerState<PosHomeShell> {
         }
       });
     } catch (_) {}
+    _autoSyncTimer = Timer.periodic(const Duration(seconds: 30), (_) async {
+      final sync = ref.read(syncServiceProvider);
+      if (sync.isAuthenticated) {
+        await sync.flushOutbox();
+        if (mounted) ref.read(dataRefreshTickProvider.notifier).bump();
+      }
+    });
   }
 
   @override
   void dispose() {
     _authSub?.cancel();
+    _autoSyncTimer?.cancel();
     super.dispose();
   }
 
