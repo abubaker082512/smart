@@ -9,6 +9,7 @@ import '../data/local/pos_database.dart';
 import '../data/pos_repository.dart';
 import '../firebase_options.dart';
 import '../models/pos_models.dart';
+import 'web_storage_stub.dart' if (dart.library.js_interop) 'web_storage_web.dart';
 
 class OwnerSession {
   final String uid;
@@ -28,6 +29,14 @@ class SyncService {
       StreamController<OwnerSession?>.broadcast();
 
   static Stream<OwnerSession?> get sessionChanges => _sessionCtrl.stream;
+
+  static void restoreWebSession() {
+    if (!kIsWeb) return;
+    final saved = readWebSessionStorage();
+    if (saved != null) {
+      webSessionOverride = OwnerSession(uid: saved.$1, email: saved.$2);
+    }
+  }
 
   User? get currentUser {
     try {
@@ -149,10 +158,10 @@ class SyncService {
       );
       final body = jsonDecode(res.body) as Map<String, dynamic>;
       if (res.statusCode == 200 && body['localId'] != null) {
-        webSessionOverride = OwnerSession(
-          uid: body['localId'] as String,
-          email: (body['email'] as String?) ?? email,
-        );
+        final uid = body['localId'] as String;
+        final resolvedEmail = (body['email'] as String?) ?? email;
+        webSessionOverride = OwnerSession(uid: uid, email: resolvedEmail);
+        saveWebSessionStorage(uid, resolvedEmail);
         _sessionCtrl.add(webSessionOverride);
         return null;
       }
@@ -168,13 +177,16 @@ class SyncService {
     }
   }
 
-  Future<void> signOut() async {
+  static Future<void> signOutGlobal() async {
     webSessionOverride = null;
+    clearWebSessionStorage();
     _sessionCtrl.add(null);
     try {
       await FirebaseAuth.instance.signOut();
     } catch (_) {}
   }
+
+  Future<void> signOut() => signOutGlobal();
 
   Future<void> syncShopProfile(AppSettings settings) async {
     final session = activeSession;

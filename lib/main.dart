@@ -16,10 +16,12 @@ import 'features/web_admin/web_admin_app.dart';
 import 'firebase_options.dart';
 import 'models/pos_models.dart';
 import 'providers/pos_providers.dart';
+import 'services/sync_service.dart';
 import 'widgets/pos_dialogs.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  SyncService.restoreWebSession();
   try {
     await Firebase.initializeApp(
       options: kIsWeb ? DefaultFirebaseOptions.web : null,

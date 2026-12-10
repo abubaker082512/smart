@@ -286,10 +286,7 @@ class _WebAdminDashboardShellState extends State<_WebAdminDashboardShell> {
           IconButton(
             tooltip: 'Sign Out',
             icon: const Icon(Icons.logout),
-            onPressed: () async {
-              SyncService.webSessionOverride = null;
-              await FirebaseAuth.instance.signOut();
-            },
+            onPressed: () => SyncService.signOutGlobal(),
           ),
         ],
       ),
