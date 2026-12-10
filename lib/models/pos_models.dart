@@ -107,6 +107,74 @@ enum CashEntryType {
       );
 }
 
+enum PosUserRole {
+  owner('owner', 'Owner'),
+  manager('manager', 'Manager'),
+  cashier('cashier', 'Cashier');
+
+  const PosUserRole(this.dbValue, this.label);
+  final String dbValue;
+  final String label;
+
+  bool get isManagerOrOwner =>
+      this == PosUserRole.owner || this == PosUserRole.manager;
+
+  static PosUserRole fromDb(String value) => PosUserRole.values.firstWhere(
+        (e) => e.dbValue == value,
+        orElse: () => PosUserRole.cashier,
+      );
+}
+
+class PosUser {
+  final String id;
+  final String username;
+  final String password;
+  final String displayName;
+  final PosUserRole role;
+  final bool isActive;
+  final DateTime updatedAt;
+
+  const PosUser({
+    required this.id,
+    required this.username,
+    required this.password,
+    required this.displayName,
+    required this.role,
+    this.isActive = true,
+    required this.updatedAt,
+  });
+
+  Map<String, dynamic> toMap() => {
+        'id': id,
+        'username': username,
+        'password': password,
+        'display_name': displayName,
+        'role': role.dbValue,
+        'is_active': isActive ? 1 : 0,
+        'updated_at': updatedAt.toIso8601String(),
+      };
+
+  Map<String, dynamic> toCloudJson() => {
+        'id': id,
+        'username': username,
+        'password': password,
+        'display_name': displayName,
+        'role': role.dbValue,
+        'is_active': isActive,
+        'updated_at': updatedAt.toIso8601String(),
+      };
+
+  factory PosUser.fromMap(Map<String, dynamic> map) => PosUser(
+        id: map['id'] as String,
+        username: map['username'] as String,
+        password: (map['password'] as String?) ?? '',
+        displayName: (map['display_name'] as String?) ?? (map['username'] as String),
+        role: PosUserRole.fromDb(map['role'] as String),
+        isActive: (map['is_active'] == true || map['is_active'] == 1),
+        updatedAt: DateTime.parse(map['updated_at'] as String),
+      );
+}
+
 class Category {
   final String id;
   final String name;

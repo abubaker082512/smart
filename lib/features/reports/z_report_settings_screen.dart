@@ -7,6 +7,7 @@ import '../../models/pos_models.dart';
 import '../../providers/pos_providers.dart';
 import '../../utils/pkr_format.dart';
 import '../../widgets/pos_dialogs.dart';
+import '../users/user_management_screen.dart';
 
 class ZReportSettingsScreen extends ConsumerStatefulWidget {
   const ZReportSettingsScreen({super.key});
@@ -445,6 +446,18 @@ class _ZReportSettingsScreenState extends ConsumerState<ZReportSettingsScreen> {
             ),
           ),
           const SizedBox(height: 10),
+          OutlinedButton.icon(
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const UserManagementScreen(),
+                ),
+              );
+            },
+            icon: const Icon(Icons.manage_accounts),
+            label: const Text('Manage POS Users (Owner / Manager / Cashier)'),
+          ),
+          const SizedBox(height: 8),
           OutlinedButton.icon(
             onPressed: _exportBackup,
             icon: const Icon(Icons.download),

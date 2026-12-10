@@ -11,6 +11,7 @@ import 'features/orders/orders_screen.dart';
 import 'features/pos/pos_screen.dart';
 import 'features/reports/z_report_settings_screen.dart';
 import 'features/splash/splash_screen.dart';
+import 'features/users/pos_login_screen.dart';
 import 'features/web_admin/web_admin_app.dart';
 import 'firebase_options.dart';
 import 'models/pos_models.dart';
@@ -165,14 +166,18 @@ class _PosHomeShellState extends ConsumerState<PosHomeShell> {
   }
 
   Future<void> _openPinProtected(Widget screen, String title) async {
-    final settings =
-        ref.read(settingsProvider).value ?? const AppSettings();
-    final ok = await promptManagerPin(
-      context,
-      expectedPin: settings.managerPin,
-      title: title,
-    );
-    if (!ok || !mounted) return;
+    final currentUser = ref.read(currentPosUserProvider);
+    if (currentUser == null || !currentUser.role.isManagerOrOwner) {
+      final settings =
+          ref.read(settingsProvider).value ?? const AppSettings();
+      final ok = await promptManagerPin(
+        context,
+        expectedPin: settings.managerPin,
+        title: title,
+      );
+      if (!ok || !mounted) return;
+    }
+    if (!mounted) return;
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
   }
 
@@ -182,15 +187,26 @@ class _PosHomeShellState extends ConsumerState<PosHomeShell> {
         ref.watch(settingsProvider).value ?? const AppSettings();
     final pendingSync = ref.watch(pendingOutboxCountProvider).value ?? 0;
     final syncUser = ref.watch(syncServiceProvider).currentUser;
+    final posUser = ref.watch(currentPosUserProvider);
 
     return Scaffold(
       appBar: AppBar(
         backgroundColor: const Color(0xFF1A1A2E),
         foregroundColor: Colors.white,
-        title: Text(
-          settings.shopName,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontWeight: FontWeight.bold),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              settings.shopName,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
+            ),
+            if (posUser != null)
+              Text(
+                '${posUser.displayName} (${posUser.role.label})',
+                style: const TextStyle(fontSize: 11, color: Color(0xFFFF922B)),
+              ),
+          ],
         ),
         actions: [
           Padding(
@@ -268,6 +284,16 @@ class _PosHomeShellState extends ConsumerState<PosHomeShell> {
               onPressed: () =>
                   Navigator.of(context).pushNamed('/admin'),
             ),
+          IconButton(
+            tooltip: 'Switch User',
+            icon: const Icon(Icons.logout),
+            onPressed: () {
+              ref.read(currentPosUserProvider.notifier).setUser(null);
+              Navigator.of(context).pushReplacement(
+                MaterialPageRoute<void>(builder: (_) => const PosLoginScreen()),
+              );
+            },
+          ),
         ],
       ),
       body: IndexedStack(

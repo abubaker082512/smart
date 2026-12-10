@@ -191,6 +191,7 @@ class _WebAdminDashboardShellState extends State<_WebAdminDashboardShell> {
       _WebCashExpensesTab(shopRef: _shopRef),
       _WebStaffTab(shopRef: _shopRef),
       _WebKhataTab(shopRef: _shopRef),
+      _WebUsersTab(shopRef: _shopRef),
       _WebMenuSettingsTab(shopRef: _shopRef),
     ];
 
@@ -219,6 +220,11 @@ class _WebAdminDashboardShellState extends State<_WebAdminDashboardShell> {
         icon: Icon(Icons.account_balance_wallet_outlined),
         selectedIcon: Icon(Icons.account_balance_wallet),
         label: Text('Khata'),
+      ),
+      NavigationRailDestination(
+        icon: Icon(Icons.manage_accounts_outlined),
+        selectedIcon: Icon(Icons.manage_accounts),
+        label: Text('Users'),
       ),
       NavigationRailDestination(
         icon: Icon(Icons.settings_outlined),
@@ -279,6 +285,8 @@ class _WebAdminDashboardShellState extends State<_WebAdminDashboardShell> {
                 NavigationDestination(icon: Icon(Icons.badge), label: 'Staff'),
                 NavigationDestination(
                     icon: Icon(Icons.account_balance_wallet), label: 'Khata'),
+                NavigationDestination(
+                    icon: Icon(Icons.manage_accounts), label: 'Users'),
                 NavigationDestination(
                     icon: Icon(Icons.settings), label: 'Settings'),
               ],
@@ -884,6 +892,137 @@ class _WebMenuSettingsTabState extends State<_WebMenuSettingsTab> {
           ],
         );
       },
+    );
+  }
+}
+
+class _WebUsersTab extends StatelessWidget {
+  const _WebUsersTab({required this.shopRef});
+  final DocumentReference<Map<String, dynamic>> shopRef;
+
+  Future<void> _editUser(
+    BuildContext context, {
+    PosUser? existing,
+  }) async {
+    final nameCtrl = TextEditingController(text: existing?.displayName ?? '');
+    final userCtrl = TextEditingController(text: existing?.username ?? '');
+    final passCtrl = TextEditingController(text: existing?.password ?? '');
+    PosUserRole role = existing?.role ?? PosUserRole.cashier;
+    bool isActive = existing?.isActive ?? true;
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setState) => AlertDialog(
+          title: Text(existing == null ? 'Add POS User' : 'Edit ${existing.username}'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                  controller: nameCtrl,
+                  decoration: const InputDecoration(labelText: 'Display Name *')),
+              TextField(
+                  controller: userCtrl,
+                  decoration: const InputDecoration(labelText: 'Username *')),
+              TextField(
+                  controller: passCtrl,
+                  decoration: const InputDecoration(labelText: 'Password *')),
+              const SizedBox(height: 8),
+              DropdownButtonFormField<PosUserRole>(
+                initialValue: role,
+                decoration: const InputDecoration(labelText: 'Role'),
+                items: PosUserRole.values
+                    .map((r) => DropdownMenuItem(value: r, child: Text(r.label)))
+                    .toList(),
+                onChanged: (v) {
+                  if (v != null) setState(() => role = v);
+                },
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Active'),
+                value: isActive,
+                onChanged: (v) => setState(() => isActive = v),
+              ),
+            ],
+          ),
+          actions: [
+            if (existing != null)
+              TextButton(
+                onPressed: () async {
+                  await shopRef.collection('pos_users').doc(existing.id).delete();
+                  if (ctx.mounted) Navigator.of(ctx).pop();
+                },
+                style: TextButton.styleFrom(foregroundColor: Colors.red),
+                child: const Text('Delete'),
+              ),
+            TextButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: const Text('Cancel')),
+            FilledButton(
+              onPressed: () async {
+                final n = nameCtrl.text.trim();
+                final u = userCtrl.text.trim();
+                final p = passCtrl.text;
+                if (n.isEmpty || u.isEmpty || p.isEmpty) return;
+                final id = existing?.id ?? const Uuid().v4();
+                await shopRef.collection('pos_users').doc(id).set({
+                  'id': id,
+                  'username': u,
+                  'password': p,
+                  'display_name': n,
+                  'role': role.dbValue,
+                  'is_active': isActive,
+                  'updated_at': DateTime.now().toIso8601String(),
+                }, SetOptions(merge: true));
+                if (ctx.mounted) Navigator.of(ctx).pop();
+              },
+              child: const Text('Save'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => _editUser(context),
+        icon: const Icon(Icons.person_add),
+        label: const Text('Add User'),
+      ),
+      body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+        stream: shopRef.collection('pos_users').snapshots(),
+        builder: (_, snap) {
+          if (!snap.hasData) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          final docs = snap.data!.docs;
+          if (docs.isEmpty) {
+            return const Center(child: Text('No POS users synced yet'));
+          }
+          return ListView.separated(
+            padding: const EdgeInsets.all(14),
+            itemCount: docs.length,
+            separatorBuilder: (_, _) => const SizedBox(height: 6),
+            itemBuilder: (_, i) {
+              final u = PosUser.fromMap(docs[i].data());
+              return Card(
+                child: ListTile(
+                  title: Text('${u.displayName} (@${u.username})',
+                      style: const TextStyle(fontWeight: FontWeight.bold)),
+                  subtitle: Text(
+                      '${u.role.label} • ${u.isActive ? 'Active' : 'Disabled'}'),
+                  trailing: const Icon(Icons.edit),
+                  onTap: () => _editUser(context, existing: u),
+                ),
+              );
+            },
+          );
+        },
+      ),
     );
   }
 }

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../main.dart';
 import '../../providers/pos_providers.dart';
+import '../users/pos_login_screen.dart';
 
 class SplashScreen extends ConsumerStatefulWidget {
   const SplashScreen({super.key});
@@ -40,6 +40,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     final minDelay = Future<void>.delayed(const Duration(milliseconds: 2400));
     final db = ref.read(posDatabaseProvider);
     await db.seedSampleMenuIfEmpty();
+    await db.seedDefaultUsersIfEmpty();
     final settings = await db.getSettings();
     final sync = ref.read(syncServiceProvider);
     await sync.configureFromSettings(settings);
@@ -54,7 +55,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
 
     Navigator.of(context).pushReplacement(
       PageRouteBuilder<void>(
-        pageBuilder: (_, _, _) => const PosHomeShell(),
+        pageBuilder: (_, _, _) => const PosLoginScreen(),
         transitionsBuilder: (_, anim, _, child) =>
             FadeTransition(opacity: anim, child: child),
         transitionDuration: const Duration(milliseconds: 350),

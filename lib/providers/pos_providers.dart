@@ -82,6 +82,23 @@ final cashEntriesProvider = FutureProvider<List<CashEntry>>((ref) async {
   return db.getCashEntries();
 });
 
+final posUsersProvider = FutureProvider<List<PosUser>>((ref) async {
+  ref.watch(dataRefreshTickProvider);
+  final db = ref.watch(posDatabaseProvider);
+  return db.getPosUsers();
+});
+
+final currentPosUserProvider =
+    NotifierProvider<CurrentPosUserNotifier, PosUser?>(
+        CurrentPosUserNotifier.new);
+
+class CurrentPosUserNotifier extends Notifier<PosUser?> {
+  @override
+  PosUser? build() => null;
+
+  void setUser(PosUser? user) => state = user;
+}
+
 class CartState {
   final List<CartLine> lines;
   final OrderType orderType;

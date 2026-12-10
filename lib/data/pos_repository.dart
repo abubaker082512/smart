@@ -74,4 +74,10 @@ abstract class PosRepository {
 
   Future<String> exportBackupJson();
   Future<int> getPendingOutboxCount();
+
+  Future<void> seedDefaultUsersIfEmpty();
+  Future<List<PosUser>> getPosUsers();
+  Future<void> savePosUser(PosUser user);
+  Future<void> deletePosUser(String userId);
+  Future<PosUser?> authenticatePosUser(String username, String password);
 }

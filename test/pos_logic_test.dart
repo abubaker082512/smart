@@ -214,4 +214,30 @@ void main() {
     summary = await db.getDailySummary(now);
     expect(summary.expectedCashInDrawerPkr, 0);
   });
+
+  test('Owner, Manager, and Cashier users authenticate and can be updated',
+      () async {
+    await db.seedDefaultUsersIfEmpty();
+    final users = await db.getPosUsers();
+    expect(users.length, 3);
+
+    final cashier = await db.authenticatePosUser('cashier', 'cashier123');
+    expect(cashier, isNotNull);
+    expect(cashier!.role, PosUserRole.cashier);
+
+    expect(await db.authenticatePosUser('cashier', 'wrong'), isNull);
+
+    // Owner updates cashier password
+    await db.savePosUser(PosUser(
+      id: cashier.id,
+      username: 'cashier1',
+      password: 'newpass99',
+      displayName: 'Counter Cashier',
+      role: PosUserRole.cashier,
+      updatedAt: DateTime.now(),
+    ));
+    expect(await db.authenticatePosUser('cashier', 'cashier123'), isNull);
+    final updated = await db.authenticatePosUser('cashier1', 'newpass99');
+    expect(updated?.displayName, 'Counter Cashier');
+  });
 }

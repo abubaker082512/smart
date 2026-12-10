@@ -19,7 +19,9 @@ class FirestorePosRepository implements PosRepository {
   final List<CreditLedgerEntry> _memLedger = [];
   final List<StaffMember> _memStaff = [];
   final List<CashEntry> _memCashEntries = [];
+  final List<PosUser> _memUsers = [];
   bool _memSeeded = false;
+  bool _memUsersSeeded = false;
 
   String? get _uid {
     try {
@@ -932,4 +934,89 @@ class FirestorePosRepository implements PosRepository {
 
   @override
   Future<int> getPendingOutboxCount() async => 0;
+
+  @override
+  Future<void> seedDefaultUsersIfEmpty() async {
+    final shop = _shopRef;
+    if (shop != null) {
+      final snap = await shop.collection('pos_users').limit(1).get();
+      if (snap.docs.isNotEmpty) return;
+    } else {
+      if (_memUsersSeeded || _memUsers.isNotEmpty) return;
+      _memUsersSeeded = true;
+    }
+    final now = DateTime.now();
+    for (final u in [
+      PosUser(
+        id: _uuid.v4(),
+        username: 'owner',
+        password: 'owner123',
+        displayName: 'Owner',
+        role: PosUserRole.owner,
+        updatedAt: now,
+      ),
+      PosUser(
+        id: _uuid.v4(),
+        username: 'manager',
+        password: 'manager123',
+        displayName: 'Manager',
+        role: PosUserRole.manager,
+        updatedAt: now,
+      ),
+      PosUser(
+        id: _uuid.v4(),
+        username: 'cashier',
+        password: 'cashier123',
+        displayName: 'Cashier',
+        role: PosUserRole.cashier,
+        updatedAt: now,
+      ),
+    ]) {
+      await savePosUser(u);
+    }
+  }
+
+  @override
+  Future<List<PosUser>> getPosUsers() async {
+    final shop = _shopRef;
+    if (shop == null) return [..._memUsers];
+    final snap = await shop.collection('pos_users').get();
+    return snap.docs.map((d) => PosUser.fromMap(d.data())).toList();
+  }
+
+  @override
+  Future<void> savePosUser(PosUser user) async {
+    final shop = _shopRef;
+    if (shop == null) {
+      _memUsers.removeWhere((u) => u.id == user.id);
+      _memUsers.add(user);
+      return;
+    }
+    await shop
+        .collection('pos_users')
+        .doc(user.id)
+        .set(user.toCloudJson(), SetOptions(merge: true));
+  }
+
+  @override
+  Future<void> deletePosUser(String userId) async {
+    final shop = _shopRef;
+    if (shop == null) {
+      _memUsers.removeWhere((u) => u.id == userId);
+      return;
+    }
+    await shop.collection('pos_users').doc(userId).delete();
+  }
+
+  @override
+  Future<PosUser?> authenticatePosUser(String username, String password) async {
+    final users = await getPosUsers();
+    final lower = username.trim().toLowerCase();
+    return users
+        .where((u) =>
+            u.isActive &&
+            u.username.toLowerCase() == lower &&
+            u.password == password)
+        .firstOrNull;
+  }
 }

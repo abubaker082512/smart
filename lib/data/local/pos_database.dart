@@ -23,7 +23,7 @@ class PosDatabase implements PosRepository {
     _db = await dbFactory.openDatabase(
       dbPath,
       options: OpenDatabaseOptions(
-        version: 2,
+        version: 3,
         onConfigure: (db) async {
           await db.execute('PRAGMA foreign_keys = ON');
         },
@@ -42,6 +42,23 @@ class PosDatabase implements PosRepository {
           'ALTER TABLE orders ADD COLUMN commission_pkr INTEGER NOT NULL DEFAULT 0');
       await _createV2Tables(db);
     }
+    if (oldVersion < 3) {
+      await _createV3Tables(db);
+    }
+  }
+
+  Future<void> _createV3Tables(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS pos_users (
+        id TEXT PRIMARY KEY,
+        username TEXT NOT NULL UNIQUE,
+        password TEXT NOT NULL,
+        display_name TEXT NOT NULL,
+        role TEXT NOT NULL,
+        is_active INTEGER NOT NULL DEFAULT 1,
+        updated_at TEXT NOT NULL
+      )
+    ''');
   }
 
   Future<void> _createV2Tables(Database db) async {
@@ -215,6 +232,7 @@ class PosDatabase implements PosRepository {
 
     await db.insert('app_settings', const AppSettings().toMap());
     await _createV2Tables(db);
+    await _createV3Tables(db);
   }
 
   Future<void> seedSampleMenuIfEmpty() async {
@@ -1425,5 +1443,95 @@ class PosDatabase implements PosRepository {
       "UPDATE sync_outbox SET status = 'failed', retry_count = retry_count + 1 WHERE id = ?",
       [id],
     );
+  }
+
+  // ---------------- POS USERS (OWNER / MANAGER / CASHIER) ----------------
+
+  Future<void> seedDefaultUsersIfEmpty() async {
+    final db = await database;
+    final count = Sqflite.firstIntValue(
+          await db.rawQuery('SELECT COUNT(*) FROM pos_users'),
+        ) ??
+        0;
+    if (count > 0) return;
+
+    final now = DateTime.now();
+    for (final u in [
+      PosUser(
+        id: _uuid.v4(),
+        username: 'owner',
+        password: 'owner123',
+        displayName: 'Owner',
+        role: PosUserRole.owner,
+        updatedAt: now,
+      ),
+      PosUser(
+        id: _uuid.v4(),
+        username: 'manager',
+        password: 'manager123',
+        displayName: 'Manager',
+        role: PosUserRole.manager,
+        updatedAt: now,
+      ),
+      PosUser(
+        id: _uuid.v4(),
+        username: 'cashier',
+        password: 'cashier123',
+        displayName: 'Cashier',
+        role: PosUserRole.cashier,
+        updatedAt: now,
+      ),
+    ]) {
+      await savePosUser(u);
+    }
+  }
+
+  Future<List<PosUser>> getPosUsers() async {
+    final db = await database;
+    final rows = await db.query('pos_users', orderBy: 'role ASC, username ASC');
+    return rows.map(PosUser.fromMap).toList();
+  }
+
+  Future<void> savePosUser(PosUser user) async {
+    final db = await database;
+    await db.transaction((txn) async {
+      await txn.insert(
+        'pos_users',
+        user.toMap(),
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+      await _enqueueOutbox(
+        txn,
+        tableName: 'pos_users',
+        recordId: user.id,
+        operation: 'upsert',
+        payload: user.toCloudJson(),
+      );
+    });
+  }
+
+  Future<void> deletePosUser(String userId) async {
+    final db = await database;
+    await db.transaction((txn) async {
+      await txn.delete('pos_users', where: 'id = ?', whereArgs: [userId]);
+      await _enqueueOutbox(
+        txn,
+        tableName: 'pos_users',
+        recordId: userId,
+        operation: 'delete',
+        payload: {'id': userId},
+      );
+    });
+  }
+
+  Future<PosUser?> authenticatePosUser(String username, String password) async {
+    final db = await database;
+    final rows = await db.query(
+      'pos_users',
+      where: 'LOWER(username) = ? AND password = ? AND is_active = 1',
+      whereArgs: [username.trim().toLowerCase(), password],
+    );
+    if (rows.isEmpty) return null;
+    return PosUser.fromMap(rows.first);
   }
 }
