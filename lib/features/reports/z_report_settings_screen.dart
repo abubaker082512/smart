@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
@@ -104,6 +105,32 @@ class _ZReportSettingsScreenState extends ConsumerState<ZReportSettingsScreen> {
 
   Future<void> _exportBackup() async {
     final jsonStr = await ref.read(posDatabaseProvider).exportBackupJson();
+    if (kIsWeb) {
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('JSON Backup'),
+          content: SizedBox(
+            width: 420,
+            height: 300,
+            child: SingleChildScrollView(
+              child: SelectableText(
+                jsonStr,
+                style: const TextStyle(fontFamily: 'monospace', fontSize: 11),
+              ),
+            ),
+          ),
+          actions: [
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Close'),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
     final dir = await getApplicationDocumentsDirectory();
     final file = File(
       '${dir.path}/smart_pos_backup_${DateTime.now().millisecondsSinceEpoch}.json',

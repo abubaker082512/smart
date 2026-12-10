@@ -4,12 +4,13 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../data/local/pos_database.dart';
+import '../data/pos_repository.dart';
 import '../models/pos_models.dart';
 
 class SyncService {
   SyncService(this._db);
 
-  final PosDatabase _db;
+  final PosRepository _db;
   StreamSubscription<List<ConnectivityResult>>? _connSub;
   bool _isSyncing = false;
 
@@ -118,6 +119,7 @@ class SyncService {
   }
 
   Future<String?> flushOutbox() async {
+    if (_db is! PosDatabase) return null;
     if (_isSyncing) return null;
     final user = currentUser;
     if (user == null) return 'Sign in to Owner Cloud Account in Settings to sync';

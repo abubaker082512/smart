@@ -30,6 +30,8 @@ class SunmiPosApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isAdminPath =
+        kIsWeb && Uri.base.path.toLowerCase().contains('/admin');
     return MaterialApp(
       title: 'Smart POS by ABT IT',
       debugShowCheckedModeBanner: false,
@@ -37,7 +39,20 @@ class SunmiPosApp extends StatelessWidget {
         colorSchemeSeed: const Color(0xFFD9480F),
         useMaterial3: true,
       ),
-      home: kIsWeb ? const WebAdminApp() : const SplashScreen(),
+      initialRoute: isAdminPath ? '/admin' : '/',
+      onGenerateRoute: (settings) {
+        final name = settings.name ?? '/';
+        if (name.toLowerCase().startsWith('/admin')) {
+          return MaterialPageRoute<void>(
+            settings: settings,
+            builder: (_) => const WebAdminApp(),
+          );
+        }
+        return MaterialPageRoute<void>(
+          settings: settings,
+          builder: (_) => const SplashScreen(),
+        );
+      },
     );
   }
 }
@@ -115,6 +130,13 @@ class _PosHomeShellState extends ConsumerState<PosHomeShell> {
               'Unlock Z-Report & Settings',
             ),
           ),
+          if (kIsWeb)
+            IconButton(
+              tooltip: 'Admin Portal',
+              icon: const Icon(Icons.admin_panel_settings_outlined),
+              onPressed: () =>
+                  Navigator.of(context).pushNamed('/admin'),
+            ),
         ],
       ),
       body: IndexedStack(

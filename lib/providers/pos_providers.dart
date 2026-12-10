@@ -1,13 +1,17 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/local/pos_database.dart';
+import '../data/pos_repository.dart';
+import '../data/remote/firestore_pos_repository.dart';
 import '../models/pos_models.dart';
 import '../services/printer_service.dart';
 import '../services/sync_service.dart';
 
-final posDatabaseProvider = Provider<PosDatabase>((ref) {
-  final db = PosDatabase();
-  ref.onDispose(() => db.close());
-  return db;
+final posDatabaseProvider = Provider<PosRepository>((ref) {
+  final PosRepository repo =
+      kIsWeb ? FirestorePosRepository() : PosDatabase();
+  ref.onDispose(() => repo.close());
+  return repo;
 });
 
 final printerServiceProvider = Provider<PrinterService>((ref) {

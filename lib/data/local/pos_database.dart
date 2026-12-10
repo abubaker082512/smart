@@ -1,10 +1,12 @@
+// ignore_for_file: annotate_overrides
 import 'dart:convert';
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 import 'package:uuid/uuid.dart';
 import '../../models/pos_models.dart';
+import '../pos_repository.dart';
 
-class PosDatabase {
+class PosDatabase implements PosRepository {
   PosDatabase({this.factory, this.customPath});
 
   final DatabaseFactory? factory;

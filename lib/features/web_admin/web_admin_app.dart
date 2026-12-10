@@ -144,6 +144,12 @@ class _WebOwnerAuthScreenState extends State<_WebOwnerAuthScreen> {
                         ? 'Already have an account? Sign In'
                         : 'New restaurant? Create Owner Account'),
                   ),
+                  TextButton.icon(
+                    onPressed: () =>
+                        Navigator.of(context).pushReplacementNamed('/'),
+                    icon: const Icon(Icons.point_of_sale, size: 16),
+                    label: const Text('Go to POS Counter'),
+                  ),
                   const Divider(height: 24),
                   const Text(
                     'ABT IT Innovations PVT LTD.\nwww.abtit.online  •  +92-333-5954599',
@@ -225,6 +231,11 @@ class _WebAdminDashboardShellState extends State<_WebAdminDashboardShell> {
       appBar: AppBar(
         title: const Text('Smart POS by ABT IT — Owner Admin'),
         actions: [
+          TextButton.icon(
+            onPressed: () => Navigator.of(context).pushReplacementNamed('/'),
+            icon: const Icon(Icons.point_of_sale),
+            label: const Text('Open POS'),
+          ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8),
             child: Center(
