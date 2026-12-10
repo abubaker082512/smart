@@ -127,11 +127,12 @@ class SyncService {
     if (!online) return 'Offline';
 
     _isSyncing = true;
+    String? lastErr;
     try {
       await syncShopProfile(await _db.getSettings());
       final shopRef =
           FirebaseFirestore.instance.collection('shops').doc(user.uid);
-      final pending = await _db.getPendingOutbox(limit: 100);
+      final pending = await _db.getPendingOutbox(limit: 500);
       for (final row in pending) {
         final id = row['id'] as String;
         final table = row['table_name'] as String;
@@ -150,10 +151,10 @@ class SyncService {
           await _db.markOutboxSynced(id);
         } catch (e) {
           await _db.markOutboxFailed(id);
-          return e.toString();
+          lastErr = e.toString();
         }
       }
-      return null;
+      return lastErr;
     } finally {
       _isSyncing = false;
     }

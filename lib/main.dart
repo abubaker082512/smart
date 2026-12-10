@@ -196,7 +196,22 @@ class _PosHomeShellState extends ConsumerState<PosHomeShell> {
           Padding(
             padding: const EdgeInsets.only(right: 4),
             child: InkWell(
-              onTap: syncUser == null ? _showQuickCloudSignIn : null,
+              onTap: () async {
+                if (syncUser == null) {
+                  await _showQuickCloudSignIn();
+                  return;
+                }
+                final err = await ref.read(syncServiceProvider).flushOutbox();
+                ref.read(dataRefreshTickProvider.notifier).bump();
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(err ?? 'Synced with Firebase!'),
+                      backgroundColor: err != null ? Colors.red.shade700 : null,
+                    ),
+                  );
+                }
+              },
               borderRadius: BorderRadius.circular(20),
               child: Chip(
                 visualDensity: VisualDensity.compact,
