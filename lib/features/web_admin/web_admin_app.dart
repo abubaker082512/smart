@@ -4,7 +4,6 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
-import '../../firebase_options.dart';
 import '../../models/pos_models.dart';
 import '../../services/sync_service.dart';
 import '../../utils/pkr_format.dart';
@@ -75,10 +74,19 @@ class _WebOwnerAuthScreenState extends State<_WebOwnerAuthScreen> {
       _error = null;
     });
     try {
-      if (Firebase.apps.isEmpty) {
-        await Firebase.initializeApp(
-          options: kIsWeb ? DefaultFirebaseOptions.web : null,
+      if (kIsWeb) {
+        final err = await SyncService.restAuthFallback(
+          isRegister: _isRegister,
+          email: email,
+          password: pass,
         );
+        if (err != null && mounted) {
+          setState(() => _error = err);
+        }
+        return;
+      }
+      if (Firebase.apps.isEmpty) {
+        await Firebase.initializeApp();
       }
       if (_isRegister) {
         await FirebaseAuth.instance.createUserWithEmailAndPassword(
@@ -95,15 +103,8 @@ class _WebOwnerAuthScreenState extends State<_WebOwnerAuthScreen> {
       setState(() => _error = e.code == 'operation-not-allowed'
           ? 'Email/Password sign-in is disabled in Firebase Console. Enable it under Authentication -> Sign-in method.'
           : (e.message ?? e.code));
-    } catch (_) {
-      final err = await SyncService.restAuthFallback(
-        isRegister: _isRegister,
-        email: email,
-        password: pass,
-      );
-      if (err != null && mounted) {
-        setState(() => _error = err);
-      }
+    } catch (e) {
+      setState(() => _error = e.toString());
     } finally {
       if (mounted) setState(() => _busy = false);
     }

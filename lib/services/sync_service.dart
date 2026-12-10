@@ -51,6 +51,13 @@ class SyncService {
     required String email,
     required String password,
   }) async {
+    if (kIsWeb) {
+      return _restAuth(
+        endpoint: 'accounts:signInWithPassword',
+        email: email.trim(),
+        password: password,
+      );
+    }
     try {
       await FirebaseAuth.instance.signInWithEmailAndPassword(
         email: email.trim(),
@@ -79,6 +86,13 @@ class SyncService {
     required String email,
     required String password,
   }) async {
+    if (kIsWeb) {
+      return _restAuth(
+        endpoint: 'accounts:signUp',
+        email: email.trim(),
+        password: password,
+      );
+    }
     try {
       await FirebaseAuth.instance.createUserWithEmailAndPassword(
         email: email.trim(),
