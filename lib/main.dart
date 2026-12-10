@@ -227,7 +227,7 @@ class _PosHomeShellState extends ConsumerState<PosHomeShell> {
     final settings =
         ref.watch(settingsProvider).value ?? const AppSettings();
     final pendingSync = ref.watch(pendingOutboxCountProvider).value ?? 0;
-    final syncUser = ref.watch(syncServiceProvider).currentUser;
+    final syncUser = ref.watch(syncServiceProvider).activeSession;
     final posUser = ref.watch(currentPosUserProvider);
 
     return Scaffold(

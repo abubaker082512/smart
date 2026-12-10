@@ -3,9 +3,18 @@ import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
 import '../data/local/pos_database.dart';
 import '../data/pos_repository.dart';
+import '../firebase_options.dart';
 import '../models/pos_models.dart';
+
+class OwnerSession {
+  final String uid;
+  final String email;
+  const OwnerSession({required this.uid, required this.email});
+}
 
 class SyncService {
   SyncService(this._db);
@@ -13,6 +22,12 @@ class SyncService {
   final PosRepository _db;
   StreamSubscription<List<ConnectivityResult>>? _connSub;
   bool _isSyncing = false;
+
+  static OwnerSession? webSessionOverride;
+  static final StreamController<OwnerSession?> _sessionCtrl =
+      StreamController<OwnerSession?>.broadcast();
+
+  static Stream<OwnerSession?> get sessionChanges => _sessionCtrl.stream;
 
   User? get currentUser {
     try {
@@ -22,11 +37,15 @@ class SyncService {
     }
   }
 
-  bool get isAuthenticated => currentUser != null;
-
-  Future<void> configureFromSettings(AppSettings settings) async {
-    // Firebase uses google-services.json + FirebaseAuth.currentUser.
+  OwnerSession? get activeSession {
+    final u = currentUser;
+    if (u != null) return OwnerSession(uid: u.uid, email: u.email ?? '');
+    return webSessionOverride;
   }
+
+  bool get isAuthenticated => activeSession != null;
+
+  Future<void> configureFromSettings(AppSettings settings) async {}
 
   Future<String?> signIn({
     required String email,
@@ -45,6 +64,13 @@ class SyncService {
           ? 'Enable Email/Password sign-in in Firebase Console -> Authentication -> Sign-in method.'
           : (e.message ?? e.code);
     } catch (e) {
+      if (kIsWeb) {
+        return _restAuth(
+          endpoint: 'accounts:signInWithPassword',
+          email: email.trim(),
+          password: password,
+        );
+      }
       return e.toString();
     }
   }
@@ -66,23 +92,83 @@ class SyncService {
           ? 'Enable Email/Password sign-in in Firebase Console -> Authentication -> Sign-in method.'
           : (e.message ?? e.code);
     } catch (e) {
+      if (kIsWeb) {
+        return _restAuth(
+          endpoint: 'accounts:signUp',
+          email: email.trim(),
+          password: password,
+        );
+      }
+      return e.toString();
+    }
+  }
+
+  static Future<String?> restAuthFallback({
+    required bool isRegister,
+    required String email,
+    required String password,
+  }) =>
+      _restAuth(
+        endpoint: isRegister ? 'accounts:signUp' : 'accounts:signInWithPassword',
+        email: email.trim(),
+        password: password,
+      );
+
+  static Future<String?> _restAuth({
+    required String endpoint,
+    required String email,
+    required String password,
+  }) async {
+    try {
+      final apiKey = DefaultFirebaseOptions.web.apiKey;
+      final uri = Uri.parse(
+        'https://identitytoolkit.googleapis.com/v1/$endpoint?key=$apiKey',
+      );
+      final res = await http.post(
+        uri,
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({
+          'email': email,
+          'password': password,
+          'returnSecureToken': true,
+        }),
+      );
+      final body = jsonDecode(res.body) as Map<String, dynamic>;
+      if (res.statusCode == 200 && body['localId'] != null) {
+        webSessionOverride = OwnerSession(
+          uid: body['localId'] as String,
+          email: (body['email'] as String?) ?? email,
+        );
+        _sessionCtrl.add(webSessionOverride);
+        return null;
+      }
+      final msg =
+          (body['error'] as Map<String, dynamic>?)?['message']?.toString() ??
+              'Authentication failed (${res.statusCode})';
+      if (msg == 'OPERATION_NOT_ALLOWED') {
+        return 'Enable Email/Password sign-in in Firebase Console -> Authentication -> Sign-in method.';
+      }
+      return msg;
+    } catch (e) {
       return e.toString();
     }
   }
 
   Future<void> signOut() async {
+    webSessionOverride = null;
+    _sessionCtrl.add(null);
     try {
       await FirebaseAuth.instance.signOut();
     } catch (_) {}
   }
 
   Future<void> syncShopProfile(AppSettings settings) async {
-    final user = currentUser;
-    if (user == null) return;
+    final session = activeSession;
+    if (session == null) return;
     try {
-      await FirebaseFirestore.instance.collection('shops').doc(user.uid).set({
-        'owner_uid': user.uid,
-        'owner_email': user.email ?? '',
+      await FirebaseFirestore.instance.collection('shops').doc(session.uid).set({
+        'owner_uid': session.uid,
+        'owner_email': session.email,
         'shop_name': settings.shopName,
         'shop_address': settings.shopAddress,
         'shop_phone': settings.shopPhone,
@@ -104,9 +190,7 @@ class SyncService {
           onSyncCompleted();
         }
       });
-    } catch (_) {
-      // Ignore in headless/test environments without platform channels.
-    }
+    } catch (_) {}
   }
 
   void dispose() {
@@ -125,8 +209,10 @@ class SyncService {
   Future<String?> flushOutbox() async {
     if (_db is! PosDatabase) return null;
     if (_isSyncing) return null;
-    final user = currentUser;
-    if (user == null) return 'Sign in to Owner Cloud Account in Settings to sync';
+    final session = activeSession;
+    if (session == null) {
+      return 'Sign in to Owner Cloud Account in Settings to sync';
+    }
     final online = await checkOnline();
     if (!online) return 'Offline';
 
@@ -135,7 +221,7 @@ class SyncService {
     try {
       await syncShopProfile(await _db.getSettings());
       final shopRef =
-          FirebaseFirestore.instance.collection('shops').doc(user.uid);
+          FirebaseFirestore.instance.collection('shops').doc(session.uid);
       final pending = await _db.getPendingOutbox(limit: 500);
       for (final row in pending) {
         final id = row['id'] as String;

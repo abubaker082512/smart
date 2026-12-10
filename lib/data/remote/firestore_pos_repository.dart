@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:uuid/uuid.dart';
 import '../../models/pos_models.dart';
+import '../../services/sync_service.dart';
 import '../pos_repository.dart';
 
 /// Web/Cloud-backed [PosRepository].
@@ -25,9 +26,10 @@ class FirestorePosRepository implements PosRepository {
 
   String? get _uid {
     try {
-      return FirebaseAuth.instance.currentUser?.uid;
+      return FirebaseAuth.instance.currentUser?.uid ??
+          SyncService.webSessionOverride?.uid;
     } catch (_) {
-      return null;
+      return SyncService.webSessionOverride?.uid;
     }
   }
 

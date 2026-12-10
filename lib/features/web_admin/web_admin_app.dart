@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 import '../../firebase_options.dart';
 import '../../models/pos_models.dart';
+import '../../services/sync_service.dart';
 import '../../utils/pkr_format.dart';
 
 class WebAdminApp extends StatelessWidget {
@@ -13,19 +14,29 @@ class WebAdminApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder<User?>(
-      stream: FirebaseAuth.instance.authStateChanges(),
-      builder: (context, snap) {
-        if (snap.connectionState == ConnectionState.waiting) {
-          return const Scaffold(
-            body: Center(child: CircularProgressIndicator()),
+    return StreamBuilder<OwnerSession?>(
+      stream: SyncService.sessionChanges,
+      builder: (context, sessionSnap) {
+        final overrideSession = sessionSnap.data ?? SyncService.webSessionOverride;
+        if (overrideSession != null) {
+          return _WebAdminDashboardShell(
+            uid: overrideSession.uid,
+            email: overrideSession.email,
           );
         }
-        final user = snap.data;
-        if (user == null) {
-          return const _WebOwnerAuthScreen();
-        }
-        return _WebAdminDashboardShell(user: user);
+        return StreamBuilder<User?>(
+          stream: FirebaseAuth.instance.authStateChanges(),
+          builder: (context, snap) {
+            final user = snap.data;
+            if (user == null) {
+              return const _WebOwnerAuthScreen();
+            }
+            return _WebAdminDashboardShell(
+              uid: user.uid,
+              email: user.email ?? '',
+            );
+          },
+        );
       },
     );
   }
@@ -84,15 +95,15 @@ class _WebOwnerAuthScreenState extends State<_WebOwnerAuthScreen> {
       setState(() => _error = e.code == 'operation-not-allowed'
           ? 'Email/Password sign-in is disabled in Firebase Console. Enable it under Authentication -> Sign-in method.'
           : (e.message ?? e.code));
-    } catch (e) {
-      String detail = '${e.runtimeType}: $e';
-      try {
-        final d = e as dynamic;
-        if (d.code != null || d.message != null) {
-          detail = '${d.code ?? ''}: ${d.message ?? e}';
-        }
-      } catch (_) {}
-      setState(() => _error = detail);
+    } catch (_) {
+      final err = await SyncService.restAuthFallback(
+        isRegister: _isRegister,
+        email: email,
+        password: pass,
+      );
+      if (err != null && mounted) {
+        setState(() => _error = err);
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -186,8 +197,9 @@ class _WebOwnerAuthScreenState extends State<_WebOwnerAuthScreen> {
 }
 
 class _WebAdminDashboardShell extends StatefulWidget {
-  const _WebAdminDashboardShell({required this.user});
-  final User user;
+  const _WebAdminDashboardShell({required this.uid, required this.email});
+  final String uid;
+  final String email;
 
   @override
   State<_WebAdminDashboardShell> createState() =>
@@ -198,7 +210,7 @@ class _WebAdminDashboardShellState extends State<_WebAdminDashboardShell> {
   int _index = 0;
 
   DocumentReference<Map<String, dynamic>> get _shopRef =>
-      FirebaseFirestore.instance.collection('shops').doc(widget.user.uid);
+      FirebaseFirestore.instance.collection('shops').doc(widget.uid);
 
   @override
   Widget build(BuildContext context) {
@@ -265,7 +277,7 @@ class _WebAdminDashboardShellState extends State<_WebAdminDashboardShell> {
             padding: const EdgeInsets.symmetric(horizontal: 8),
             child: Center(
               child: Text(
-                widget.user.email ?? '',
+                widget.email,
                 style: const TextStyle(fontSize: 12),
               ),
             ),
@@ -273,7 +285,10 @@ class _WebAdminDashboardShellState extends State<_WebAdminDashboardShell> {
           IconButton(
             tooltip: 'Sign Out',
             icon: const Icon(Icons.logout),
-            onPressed: () => FirebaseAuth.instance.signOut(),
+            onPressed: () async {
+              SyncService.webSessionOverride = null;
+              await FirebaseAuth.instance.signOut();
+            },
           ),
         ],
       ),
