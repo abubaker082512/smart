@@ -41,7 +41,9 @@ class SyncService {
       await flushOutbox();
       return null;
     } on FirebaseAuthException catch (e) {
-      return e.message ?? e.code;
+      return e.code == 'operation-not-allowed'
+          ? 'Enable Email/Password sign-in in Firebase Console -> Authentication -> Sign-in method.'
+          : (e.message ?? e.code);
     } catch (e) {
       return e.toString();
     }
@@ -60,7 +62,9 @@ class SyncService {
       await flushOutbox();
       return null;
     } on FirebaseAuthException catch (e) {
-      return e.message ?? e.code;
+      return e.code == 'operation-not-allowed'
+          ? 'Enable Email/Password sign-in in Firebase Console -> Authentication -> Sign-in method.'
+          : (e.message ?? e.code);
     } catch (e) {
       return e.toString();
     }

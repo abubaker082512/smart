@@ -94,21 +94,27 @@ class _PosHomeShellState extends ConsumerState<PosHomeShell> {
     final passCtrl = TextEditingController();
     String? err;
     bool busy = false;
+    bool isRegister = false;
     await showDialog<void>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setState) => AlertDialog(
-          title: const Text('Sign In to Firebase Sync'),
+          title: Text(
+            isRegister
+                ? 'Create Owner Cloud Account'
+                : 'Sign In to Firebase Sync',
+          ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               const Text(
-                'Sign in with the same Owner Email & Password used on your Sunmi V2 Pro to sync your restaurant name, menu, orders, and Khata.',
+                'Use the same Owner Email & Password on your Sunmi V2 Pro and Web to sync your restaurant name, menu, orders, and Khata.',
                 style: TextStyle(fontSize: 12.5),
               ),
               const SizedBox(height: 10),
               TextField(
                 controller: emailCtrl,
+                keyboardType: TextInputType.emailAddress,
                 decoration: const InputDecoration(
                   labelText: 'Owner Email',
                   border: OutlineInputBorder(),
@@ -119,7 +125,7 @@ class _PosHomeShellState extends ConsumerState<PosHomeShell> {
                 controller: passCtrl,
                 obscureText: true,
                 decoration: const InputDecoration(
-                  labelText: 'Password',
+                  labelText: 'Password (6+ chars)',
                   border: OutlineInputBorder(),
                 ),
               ),
@@ -130,6 +136,15 @@ class _PosHomeShellState extends ConsumerState<PosHomeShell> {
             ],
           ),
           actions: [
+            TextButton(
+              onPressed: busy
+                  ? null
+                  : () => setState(() {
+                        isRegister = !isRegister;
+                        err = null;
+                      }),
+              child: Text(isRegister ? 'Have account? Sign In' : 'Create Account'),
+            ),
             TextButton(
               onPressed: () => Navigator.of(ctx).pop(),
               child: const Text('Cancel'),
@@ -142,10 +157,16 @@ class _PosHomeShellState extends ConsumerState<PosHomeShell> {
                         busy = true;
                         err = null;
                       });
-                      final msg = await ref.read(syncServiceProvider).signIn(
-                            email: emailCtrl.text.trim(),
-                            password: passCtrl.text,
-                          );
+                      final sync = ref.read(syncServiceProvider);
+                      final msg = isRegister
+                          ? await sync.registerOwner(
+                              email: emailCtrl.text.trim(),
+                              password: passCtrl.text,
+                            )
+                          : await sync.signIn(
+                              email: emailCtrl.text.trim(),
+                              password: passCtrl.text,
+                            );
                       if (msg != null) {
                         setState(() {
                           busy = false;
@@ -157,7 +178,9 @@ class _PosHomeShellState extends ConsumerState<PosHomeShell> {
                       ref.read(dataRefreshTickProvider.notifier).bump();
                       if (ctx.mounted) Navigator.of(ctx).pop();
                     },
-              child: Text(busy ? 'Signing in...' : 'Sign In'),
+              child: Text(busy
+                  ? 'Please wait...'
+                  : (isRegister ? 'Create Account' : 'Sign In')),
             ),
           ],
         ),

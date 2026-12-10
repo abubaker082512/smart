@@ -73,7 +73,11 @@ class _WebOwnerAuthScreenState extends State<_WebOwnerAuthScreen> {
         );
       }
     } on FirebaseAuthException catch (e) {
-      setState(() => _error = e.message ?? e.code);
+      setState(() => _error = e.code == 'operation-not-allowed'
+          ? 'Email/Password sign-in is disabled in Firebase Console. Enable it under Authentication -> Sign-in method.'
+          : (e.message ?? e.code));
+    } catch (e) {
+      setState(() => _error = e.toString());
     } finally {
       if (mounted) setState(() => _busy = false);
     }

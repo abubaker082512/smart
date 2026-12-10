@@ -153,20 +153,11 @@ class _PosLoginScreenState extends ConsumerState<PosLoginScreen> {
                         onPressed: _busy ? null : _login,
                         child: Text(_busy ? 'Signing In...' : 'Sign In'),
                       ),
-                      const SizedBox(height: 14),
-                      Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: Colors.grey.shade100,
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: const Text(
-                          'Default Logins (Owner can change anytime):\n'
-                          '• Owner: owner / owner123\n'
-                          '• Manager: manager / manager123\n'
-                          '• Cashier: cashier / cashier123',
-                          style: TextStyle(fontSize: 11.5, color: Colors.black87),
-                        ),
+                      const SizedBox(height: 12),
+                      const Text(
+                        'Contact your Owner or Manager for terminal credentials.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 11.5, color: Colors.black54),
                       ),
                     ],
                   ),
