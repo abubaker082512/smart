@@ -85,7 +85,14 @@ class _WebOwnerAuthScreenState extends State<_WebOwnerAuthScreen> {
           ? 'Email/Password sign-in is disabled in Firebase Console. Enable it under Authentication -> Sign-in method.'
           : (e.message ?? e.code));
     } catch (e) {
-      setState(() => _error = e.toString());
+      String detail = '${e.runtimeType}: $e';
+      try {
+        final d = e as dynamic;
+        if (d.code != null || d.message != null) {
+          detail = '${d.code ?? ''}: ${d.message ?? e}';
+        }
+      } catch (_) {}
+      setState(() => _error = detail);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
