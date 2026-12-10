@@ -128,6 +128,7 @@ class SyncService {
 
     _isSyncing = true;
     try {
+      await syncShopProfile(await _db.getSettings());
       final shopRef =
           FirebaseFirestore.instance.collection('shops').doc(user.uid);
       final pending = await _db.getPendingOutbox(limit: 100);

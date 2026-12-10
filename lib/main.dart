@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -66,6 +68,101 @@ class PosHomeShell extends ConsumerStatefulWidget {
 
 class _PosHomeShellState extends ConsumerState<PosHomeShell> {
   int _tabIndex = 0;
+  StreamSubscription<User?>? _authSub;
+
+  @override
+  void initState() {
+    super.initState();
+    try {
+      _authSub = FirebaseAuth.instance.authStateChanges().listen((_) {
+        if (mounted) {
+          ref.read(dataRefreshTickProvider.notifier).bump();
+        }
+      });
+    } catch (_) {}
+  }
+
+  @override
+  void dispose() {
+    _authSub?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _showQuickCloudSignIn() async {
+    final emailCtrl = TextEditingController();
+    final passCtrl = TextEditingController();
+    String? err;
+    bool busy = false;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setState) => AlertDialog(
+          title: const Text('Sign In to Firebase Sync'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'Sign in with the same Owner Email & Password used on your Sunmi V2 Pro to sync your restaurant name, menu, orders, and Khata.',
+                style: TextStyle(fontSize: 12.5),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: emailCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Owner Email',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: passCtrl,
+                obscureText: true,
+                decoration: const InputDecoration(
+                  labelText: 'Password',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              if (err != null) ...[
+                const SizedBox(height: 8),
+                Text(err!, style: TextStyle(color: Colors.red.shade700)),
+              ],
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: busy
+                  ? null
+                  : () async {
+                      setState(() {
+                        busy = true;
+                        err = null;
+                      });
+                      final msg = await ref.read(syncServiceProvider).signIn(
+                            email: emailCtrl.text.trim(),
+                            password: passCtrl.text,
+                          );
+                      if (msg != null) {
+                        setState(() {
+                          busy = false;
+                          err = msg;
+                        });
+                        return;
+                      }
+                      await ref.read(posDatabaseProvider).seedSampleMenuIfEmpty();
+                      ref.read(dataRefreshTickProvider.notifier).bump();
+                      if (ctx.mounted) Navigator.of(ctx).pop();
+                    },
+              child: Text(busy ? 'Signing in...' : 'Sign In'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   Future<void> _openPinProtected(Widget screen, String title) async {
     final settings =
@@ -84,25 +181,44 @@ class _PosHomeShellState extends ConsumerState<PosHomeShell> {
     final settings =
         ref.watch(settingsProvider).value ?? const AppSettings();
     final pendingSync = ref.watch(pendingOutboxCountProvider).value ?? 0;
+    final syncUser = ref.watch(syncServiceProvider).currentUser;
 
     return Scaffold(
       appBar: AppBar(
+        backgroundColor: const Color(0xFF1A1A2E),
+        foregroundColor: Colors.white,
         title: Text(
           settings.shopName,
           overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontWeight: FontWeight.bold),
         ),
         actions: [
           Padding(
             padding: const EdgeInsets.only(right: 4),
-            child: Chip(
-              visualDensity: VisualDensity.compact,
-              label: Text(
-                pendingSync == 0 ? 'Synced' : '$pendingSync Pending',
-                style: const TextStyle(fontSize: 11),
-              ),
-              avatar: Icon(
-                pendingSync == 0 ? Icons.cloud_done : Icons.cloud_upload,
-                size: 16,
+            child: InkWell(
+              onTap: syncUser == null ? _showQuickCloudSignIn : null,
+              borderRadius: BorderRadius.circular(20),
+              child: Chip(
+                visualDensity: VisualDensity.compact,
+                backgroundColor: syncUser == null
+                    ? const Color(0xFFD9480F)
+                    : const Color(0xFF065F46),
+                side: BorderSide.none,
+                label: Text(
+                  syncUser == null
+                      ? 'Sign In'
+                      : (pendingSync == 0 ? 'Synced' : '$pendingSync Pending'),
+                  style: const TextStyle(fontSize: 11, color: Colors.white),
+                ),
+                avatar: Icon(
+                  syncUser == null
+                      ? Icons.cloud_off
+                      : (pendingSync == 0
+                          ? Icons.cloud_done
+                          : Icons.cloud_upload),
+                  size: 15,
+                  color: Colors.white,
+                ),
               ),
             ),
           ),
