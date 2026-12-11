@@ -139,6 +139,23 @@ class PrinterService {
         lines.add(PrintLine(l, align: SunmiPrintAlign.CENTER, fontSize: 20));
       }
     }
+    lines.add(const PrintLine(divider));
+    for (final l in wrapLine(
+      'Smart POS by ABT IT Innovations PVT LTD.',
+      width: lineWidth,
+    )) {
+      lines.add(PrintLine(l, align: SunmiPrintAlign.CENTER, fontSize: 18));
+    }
+    lines.add(const PrintLine(
+      '+92-333-5954599',
+      align: SunmiPrintAlign.CENTER,
+      fontSize: 18,
+    ));
+    lines.add(const PrintLine(
+      'www.abtit.online',
+      align: SunmiPrintAlign.CENTER,
+      fontSize: 18,
+    ));
     return lines;
   }
 

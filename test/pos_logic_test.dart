@@ -151,6 +151,9 @@ void main() {
       expect(line.text.length <= 32, isTrue,
           reason: 'Line exceeded 32 chars: "${line.text}"');
     }
+    final allText = lines.map((l) => l.text).join('\n');
+    expect(allText, contains('+92-333-5954599'));
+    expect(allText, contains('www.abtit.online'));
 
     final pending = await db.getPendingOutboxCount();
     expect(pending, greaterThan(0));
