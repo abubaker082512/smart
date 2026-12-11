@@ -1,3 +1,5 @@
+import '../utils/urdu_translator.dart';
+
 enum OrderType {
   dineIn('dine_in', 'Dine-In', 'ڈائن ان'),
   takeaway('takeaway', 'Takeaway', 'ٹیک اوے'),
@@ -207,7 +209,9 @@ class Category {
     required this.updatedAt,
   });
 
-  String get bilingualName => nameUr.isEmpty ? name : '$name • $nameUr';
+  String get effectiveNameUr => toUrduMenuText(name, nameUr);
+  String get bilingualName =>
+      effectiveNameUr.isEmpty ? name : '$name • $effectiveNameUr';
 
   Map<String, dynamic> toMap() => {
         'id': id,
@@ -254,7 +258,9 @@ class ItemVariant {
     required this.updatedAt,
   });
 
-  String get bilingualName => nameUr.isEmpty ? name : '$name • $nameUr';
+  String get effectiveNameUr => toUrduMenuText(name, nameUr);
+  String get bilingualName =>
+      effectiveNameUr.isEmpty ? name : '$name • $effectiveNameUr';
 
   Map<String, dynamic> toMap() => {
         'id': id,
@@ -301,6 +307,8 @@ class MenuItem {
     required this.updatedAt,
     this.variants = const [],
   });
+
+  String get effectiveNameUr => toUrduMenuText(name, nameUr);
 
   Map<String, dynamic> toMap() => {
         'id': id,
@@ -407,9 +415,9 @@ class CartLine {
       variantName == null ? itemName : '$itemName ($variantName)';
 
   String get displayNameUr {
-    final base = itemNameUr.isNotEmpty ? itemNameUr : itemName;
+    final base = toUrduMenuText(itemName, itemNameUr);
     if (variantName == null) return base;
-    final v = variantNameUr.isNotEmpty ? variantNameUr : variantName!;
+    final v = toUrduMenuText(variantName!, variantNameUr);
     return '$base ($v)';
   }
 
@@ -465,9 +473,9 @@ class OrderItemRecord {
       variantName == null ? itemName : '$itemName ($variantName)';
 
   String get displayNameUr {
-    final base = itemNameUr.isNotEmpty ? itemNameUr : itemName;
+    final base = toUrduMenuText(itemName, itemNameUr);
     if (variantName == null) return base;
-    final v = variantNameUr.isNotEmpty ? variantNameUr : variantName!;
+    final v = toUrduMenuText(variantName!, variantNameUr);
     return '$base ($v)';
   }
 

@@ -4,6 +4,7 @@ import 'package:sunmi_pos/data/local/pos_database.dart';
 import 'package:sunmi_pos/models/pos_models.dart';
 import 'package:sunmi_pos/services/printer_service.dart';
 import 'package:sunmi_pos/utils/pkr_format.dart';
+import 'package:sunmi_pos/utils/urdu_translator.dart';
 
 void main() {
   sqfliteFfiInit();
@@ -284,5 +285,48 @@ void main() {
     final png = await PrinterService().renderUrduKotImage(order);
     expect(png.length, greaterThan(100));
     expect(png.sublist(0, 4), [137, 80, 78, 71]);
+  });
+
+  test('English-only menu names auto-translate to Urdu and cloud pull syncs to SQLite',
+      () async {
+    expect(toUrduMenuText('daal maash'), 'دال ماش');
+    expect(toUrduMenuText('roti'), 'روٹی');
+    expect(toUrduMenuText('Beef Smash Burger'), 'بیف سمیش برگر');
+    expect(toUrduMenuText('Chicken Shawarma'), 'چکن شوارما');
+
+    await db.applyCloudSnapshot(
+      shopDoc: {'shop_name': 'Cloud Restaurant'},
+      collections: {
+        'categories': [
+          {
+            'id': 'c-cloud',
+            'name': 'Biryani',
+            'name_ur': 'بریانی',
+            'sort_order': 1,
+            'is_active': true,
+            'updated_at': DateTime.now().toIso8601String(),
+          }
+        ],
+        'menu_items': [
+          {
+            'id': 'm-cloud',
+            'category_id': 'c-cloud',
+            'name': 'Chicken Biryani',
+            'name_ur': '',
+            'base_price_pkr': 350,
+            'is_available': true,
+            'track_inventory': false,
+            'updated_at': DateTime.now().toIso8601String(),
+          }
+        ],
+      },
+    );
+
+    final settings = await db.getSettings();
+    expect(settings.shopName, 'Cloud Restaurant');
+    final items = await db.getMenuItems();
+    expect(items.first.name, 'Chicken Biryani');
+    expect(items.first.effectiveNameUr, 'چکن بریانی');
+    expect(await db.getPendingOutboxCount(), 0);
   });
 }

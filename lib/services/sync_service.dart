@@ -270,9 +270,41 @@ class SyncService {
           lastErr = e.toString();
         }
       }
+      await _pullFromCloud(shopRef);
       return lastErr;
     } finally {
       _isSyncing = false;
     }
+  }
+
+  Future<void> _pullFromCloud(
+    DocumentReference<Map<String, dynamic>> shopRef,
+  ) async {
+    if (_db is! PosDatabase) return;
+    try {
+      final shopSnap = await shopRef.get();
+      const tables = [
+        'categories',
+        'menu_items',
+        'item_variants',
+        'customers',
+        'staff_members',
+        'cash_entries',
+        'pos_users',
+        'orders',
+        'order_items',
+        'payments',
+        'credit_ledger',
+      ];
+      final collections = <String, List<Map<String, dynamic>>>{};
+      for (final t in tables) {
+        final snap = await shopRef.collection(t).get();
+        collections[t] = snap.docs.map((d) => d.data()).toList();
+      }
+      await _db.applyCloudSnapshot(
+        shopDoc: shopSnap.data(),
+        collections: collections,
+      );
+    } catch (_) {}
   }
 }

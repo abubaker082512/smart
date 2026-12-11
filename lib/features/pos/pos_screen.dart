@@ -55,7 +55,12 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(v.name, style: const TextStyle(fontSize: 16)),
+                      Expanded(
+                        child: Text(
+                          v.bilingualName,
+                          style: const TextStyle(fontSize: 15),
+                        ),
+                      ),
                       Text(
                         formatPkr(v.pricePkr),
                         style: const TextStyle(fontWeight: FontWeight.bold),
@@ -316,7 +321,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                                       children: [
                                         Text(
                                           item.name,
-                                          maxLines: item.nameUr.isEmpty ? 2 : 1,
+                                          maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
                                           style: TextStyle(
                                             fontWeight: FontWeight.w700,
@@ -326,9 +331,9 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                                                 : Colors.grey.shade600,
                                           ),
                                         ),
-                                        if (item.nameUr.isNotEmpty)
+                                        if (item.effectiveNameUr.isNotEmpty)
                                           Text(
-                                            item.nameUr,
+                                            item.effectiveNameUr,
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
                                             textDirection: TextDirection.rtl,

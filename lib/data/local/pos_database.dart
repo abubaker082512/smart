@@ -1570,4 +1570,82 @@ class PosDatabase implements PosRepository {
     if (rows.isEmpty) return null;
     return PosUser.fromMap(rows.first);
   }
+
+  /// Applies a cloud snapshot into local SQLite without re-enqueuing outbox
+  /// mutations, skipping any records that still have unsynced local changes.
+  Future<void> applyCloudSnapshot({
+    Map<String, dynamic>? shopDoc,
+    required Map<String, List<Map<String, dynamic>>> collections,
+  }) async {
+    final db = await database;
+    await db.transaction((txn) async {
+      final pendingRows = await txn.query(
+        'sync_outbox',
+        columns: ['table_name', 'record_id'],
+        where: "status != 'synced'",
+      );
+      final pendingKeys = pendingRows
+          .map((r) => '${r['table_name']}:${r['record_id']}')
+          .toSet();
+
+      if (shopDoc != null) {
+        final curRows = await txn.query('app_settings', where: 'id = 1');
+        final cur = curRows.isNotEmpty
+            ? AppSettings.fromMap(curRows.first)
+            : const AppSettings();
+        final merged = cur.copyWith(
+          shopName: (shopDoc['shop_name'] as String?)?.trim().isNotEmpty == true
+              ? shopDoc['shop_name'] as String
+              : cur.shopName,
+          shopAddress: (shopDoc['shop_address'] as String?) ?? cur.shopAddress,
+          shopPhone: (shopDoc['shop_phone'] as String?) ?? cur.shopPhone,
+          receiptFooter:
+              (shopDoc['receipt_footer'] as String?) ?? cur.receiptFooter,
+          taxPercent:
+              (shopDoc['tax_percent'] as num?)?.toDouble() ?? cur.taxPercent,
+          trackInventoryEnabled:
+              (shopDoc['track_inventory_enabled'] as bool?) ??
+                  cur.trackInventoryEnabled,
+          defaultKotLanguage: (shopDoc['default_kot_language'] as String?) ??
+              cur.defaultKotLanguage,
+          managerPin: (shopDoc['manager_pin'] as String?) ?? cur.managerPin,
+        );
+        await txn.insert(
+          'app_settings',
+          merged.toMap(),
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+      }
+
+      int toIntBool(dynamic v, {int fallback = 1}) {
+        if (v is bool) return v ? 1 : 0;
+        if (v is num) return v != 0 ? 1 : 0;
+        return fallback;
+      }
+
+      for (final entry in collections.entries) {
+        final table = entry.key;
+        for (final raw in entry.value) {
+          final id = raw['id'] as String?;
+          if (id == null || pendingKeys.contains('$table:$id')) continue;
+          final row = Map<String, dynamic>.from(raw);
+          if (row.containsKey('is_active')) {
+            row['is_active'] = toIntBool(row['is_active']);
+          }
+          if (row.containsKey('is_available')) {
+            row['is_available'] = toIntBool(row['is_available']);
+          }
+          if (row.containsKey('track_inventory')) {
+            row['track_inventory'] =
+                toIntBool(row['track_inventory'], fallback: 0);
+          }
+          await txn.insert(
+            table,
+            row,
+            conflictAlgorithm: ConflictAlgorithm.replace,
+          );
+        }
+      }
+    });
+  }
 }

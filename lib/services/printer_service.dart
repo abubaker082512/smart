@@ -352,15 +352,13 @@ class PrinterService {
         bold: true,
         topSpace: 10,
       );
-      if (item.itemNameUr.isNotEmpty) {
-        addText(
-          '${item.qty}x ${item.displayName}',
-          fontSize: 17,
-          bold: false,
-          topSpace: 2,
-          dir: TextDirection.ltr,
-        );
-      }
+      addText(
+        '${item.qty}x ${item.displayName}',
+        fontSize: 17,
+        bold: false,
+        topSpace: 2,
+        dir: TextDirection.ltr,
+      );
     }
 
     addText('--------------------------------',
@@ -405,7 +403,7 @@ class PrinterService {
     final bytes = await renderUrduKotImage(order);
     try {
       await SunmiPrinter.printImage(bytes, align: SunmiPrintAlign.CENTER);
-      await SunmiPrinter.lineWrap(3);
+      await SunmiPrinter.lineWrap(6);
       return PrintResult(
         printedToHardware: true,
         lines: const [],
@@ -440,7 +438,7 @@ class PrinterService {
           ),
         );
       }
-      await SunmiPrinter.lineWrap(3);
+      await SunmiPrinter.lineWrap(6);
       return PrintResult(printedToHardware: true, lines: lines);
     } on MissingPluginException {
       return PrintResult(
