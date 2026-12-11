@@ -59,10 +59,36 @@ class FirestorePosRepository implements PosRepository {
   @override
   Future<void> loadMadinaWeeklyMenu() async {
     final now = DateTime.now();
-    for (final c in MadinaMenuData.categories(now)) {
+    final madinaCats = MadinaMenuData.categories(now);
+    final madinaItems = MadinaMenuData.items(now);
+    final validCatIds = madinaCats.map((c) => c.id).toSet();
+    final validItemIds = madinaItems.map((i) => i.id).toSet();
+    final validVarIds =
+        madinaItems.expand((i) => i.variants.map((v) => v.id)).toSet();
+
+    final shop = _shopRef;
+    if (shop == null) {
+      _memCategories.removeWhere((c) => !validCatIds.contains(c.id));
+      _memMenuItems.removeWhere((m) => !validItemIds.contains(m.id));
+    } else {
+      for (final col in [
+        ('item_variants', validVarIds),
+        ('menu_items', validItemIds),
+        ('categories', validCatIds),
+      ]) {
+        final snap = await shop.collection(col.$1).get();
+        for (final doc in snap.docs) {
+          if (!col.$2.contains(doc.id)) {
+            await doc.reference.delete();
+          }
+        }
+      }
+    }
+
+    for (final c in madinaCats) {
       await saveCategory(c);
     }
-    for (final item in MadinaMenuData.items(now)) {
+    for (final item in madinaItems) {
       await saveMenuItem(item);
     }
   }

@@ -333,13 +333,25 @@ void main() {
     expect(await db.getPendingOutboxCount(), 0);
   });
 
-  test('Madina weekly menu loads all 5 categories and 40 bilingual items',
+  test('Madina weekly menu loads all 5 categories and 40 bilingual items and removes old test menu',
       () async {
+    final now = DateTime.now();
+    await db.saveCategory(Category(id: 'old-cat', name: 'Old Burgers', updatedAt: now));
+    await db.saveMenuItem(MenuItem(
+      id: 'old-item',
+      categoryId: 'old-cat',
+      name: 'Old Zinger',
+      basePricePkr: 450,
+      updatedAt: now,
+    ));
+
     await db.loadMadinaWeeklyMenu();
     final cats = await db.getCategories();
     final items = await db.getMenuItems();
     expect(cats.length, 5);
     expect(items.length, 40);
+    expect(cats.any((c) => c.id == 'old-cat'), isFalse);
+    expect(items.any((m) => m.id == 'old-item'), isFalse);
     final karahi = items.firstWhere((m) => m.id == 'm-karahi-full');
     expect(karahi.basePricePkr, 2100);
     expect(karahi.nameUr, 'چکن کڑاہی فل');

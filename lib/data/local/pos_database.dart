@@ -24,7 +24,7 @@ class PosDatabase implements PosRepository {
     _db = await dbFactory.openDatabase(
       dbPath,
       options: OpenDatabaseOptions(
-        version: 5,
+        version: 6,
         onConfigure: (db) async {
           await db.execute('PRAGMA foreign_keys = ON');
         },
@@ -60,8 +60,8 @@ class PosDatabase implements PosRepository {
       await db.execute(
           "ALTER TABLE app_settings ADD COLUMN default_kot_language TEXT NOT NULL DEFAULT 'ur'");
     }
-    if (oldVersion < 5) {
-      await _seedMadinaIntoDb(db);
+    if (oldVersion < 6) {
+      await _seedMadinaIntoDb(db, removeOthers: true);
     }
   }
 
@@ -271,13 +271,68 @@ class PosDatabase implements PosRepository {
 
   Future<void> loadMadinaWeeklyMenu() async {
     final db = await database;
-    await _seedMadinaIntoDb(db);
+    await _seedMadinaIntoDb(db, removeOthers: true);
   }
 
-  Future<void> _seedMadinaIntoDb(Database db) async {
+  Future<void> _seedMadinaIntoDb(
+    Database db, {
+    bool removeOthers = false,
+  }) async {
     final now = DateTime.now();
+    final madinaCats = MadinaMenuData.categories(now);
+    final madinaItems = MadinaMenuData.items(now);
+    final validCatIds = madinaCats.map((c) => c.id).toSet();
+    final validItemIds = madinaItems.map((i) => i.id).toSet();
+    final validVarIds =
+        madinaItems.expand((i) => i.variants.map((v) => v.id)).toSet();
+
     await db.transaction((txn) async {
-      for (final c in MadinaMenuData.categories(now)) {
+      if (removeOthers) {
+        final existingVars = await txn.query('item_variants', columns: ['id']);
+        for (final row in existingVars) {
+          final id = row['id'] as String;
+          if (!validVarIds.contains(id)) {
+            await txn.delete('item_variants', where: 'id = ?', whereArgs: [id]);
+            await _enqueueOutbox(
+              txn,
+              tableName: 'item_variants',
+              recordId: id,
+              operation: 'delete',
+              payload: {'id': id},
+            );
+          }
+        }
+        final existingItems = await txn.query('menu_items', columns: ['id']);
+        for (final row in existingItems) {
+          final id = row['id'] as String;
+          if (!validItemIds.contains(id)) {
+            await txn.delete('menu_items', where: 'id = ?', whereArgs: [id]);
+            await _enqueueOutbox(
+              txn,
+              tableName: 'menu_items',
+              recordId: id,
+              operation: 'delete',
+              payload: {'id': id},
+            );
+          }
+        }
+        final existingCats = await txn.query('categories', columns: ['id']);
+        for (final row in existingCats) {
+          final id = row['id'] as String;
+          if (!validCatIds.contains(id)) {
+            await txn.delete('categories', where: 'id = ?', whereArgs: [id]);
+            await _enqueueOutbox(
+              txn,
+              tableName: 'categories',
+              recordId: id,
+              operation: 'delete',
+              payload: {'id': id},
+            );
+          }
+        }
+      }
+
+      for (final c in madinaCats) {
         await txn.insert(
           'categories',
           c.toMap(),
@@ -291,7 +346,7 @@ class PosDatabase implements PosRepository {
           payload: c.toCloudJson(),
         );
       }
-      for (final item in MadinaMenuData.items(now)) {
+      for (final item in madinaItems) {
         await txn.insert(
           'menu_items',
           item.toMap(),
