@@ -4,6 +4,7 @@ import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 import 'package:uuid/uuid.dart';
 import '../../models/pos_models.dart';
+import '../madina_menu_seed.dart';
 import '../pos_repository.dart';
 
 class PosDatabase implements PosRepository {
@@ -23,7 +24,7 @@ class PosDatabase implements PosRepository {
     _db = await dbFactory.openDatabase(
       dbPath,
       options: OpenDatabaseOptions(
-        version: 4,
+        version: 5,
         onConfigure: (db) async {
           await db.execute('PRAGMA foreign_keys = ON');
         },
@@ -58,6 +59,9 @@ class PosDatabase implements PosRepository {
           "ALTER TABLE order_items ADD COLUMN variant_name_ur TEXT NOT NULL DEFAULT ''");
       await db.execute(
           "ALTER TABLE app_settings ADD COLUMN default_kot_language TEXT NOT NULL DEFAULT 'ur'");
+    }
+    if (oldVersion < 5) {
+      await _seedMadinaIntoDb(db);
     }
   }
 
@@ -262,136 +266,65 @@ class PosDatabase implements PosRepository {
         ) ??
         0;
     if (count > 0) return;
+    await _seedMadinaIntoDb(db);
+  }
 
+  Future<void> loadMadinaWeeklyMenu() async {
+    final db = await database;
+    await _seedMadinaIntoDb(db);
+  }
+
+  Future<void> _seedMadinaIntoDb(Database db) async {
     final now = DateTime.now();
-    final catBurgers = Category(
-      id: _uuid.v4(),
-      name: 'Burgers',
-      nameUr: 'برگرز',
-      sortOrder: 1,
-      updatedAt: now,
-    );
-    final catRolls = Category(
-      id: _uuid.v4(),
-      name: 'Rolls & Shawarma',
-      nameUr: 'رولز اور شوارما',
-      sortOrder: 2,
-      updatedAt: now,
-    );
-    final catSides = Category(
-      id: _uuid.v4(),
-      name: 'Fries & Sides',
-      nameUr: 'فرائز اور سائیڈز',
-      sortOrder: 3,
-      updatedAt: now,
-    );
-    final catDrinks = Category(
-      id: _uuid.v4(),
-      name: 'Drinks',
-      nameUr: 'مشروبات',
-      sortOrder: 4,
-      updatedAt: now,
-    );
-
-    for (final c in [catBurgers, catRolls, catSides, catDrinks]) {
-      await saveCategory(c);
-    }
-
-    final zingerId = _uuid.v4();
-    await saveMenuItem(
-      MenuItem(
-        id: zingerId,
-        categoryId: catBurgers.id,
-        name: 'Zinger Burger',
-        nameUr: 'زنگر برگر',
-        basePricePkr: 450,
-        updatedAt: now,
-        variants: [
-          ItemVariant(
-            id: _uuid.v4(),
-            menuItemId: zingerId,
-            name: 'Single',
-            nameUr: 'سنگل',
-            pricePkr: 450,
-            updatedAt: now,
-          ),
-          ItemVariant(
-            id: _uuid.v4(),
-            menuItemId: zingerId,
-            name: 'Double',
-            nameUr: 'ڈبل',
-            pricePkr: 700,
-            updatedAt: now,
-          ),
-        ],
-      ),
-    );
-
-    await saveMenuItem(MenuItem(
-      id: _uuid.v4(),
-      categoryId: catBurgers.id,
-      name: 'Beef Smash Burger',
-      nameUr: 'بیف سمیش برگر',
-      basePricePkr: 650,
-      updatedAt: now,
-    ));
-
-    await saveMenuItem(MenuItem(
-      id: _uuid.v4(),
-      categoryId: catRolls.id,
-      name: 'Chicken Shawarma',
-      nameUr: 'چکن شوارما',
-      basePricePkr: 280,
-      updatedAt: now,
-    ));
-
-    await saveMenuItem(MenuItem(
-      id: _uuid.v4(),
-      categoryId: catRolls.id,
-      name: 'Zinger Paratha Roll',
-      nameUr: 'زنگر پراٹھا رول',
-      basePricePkr: 380,
-      updatedAt: now,
-    ));
-
-    final friesId = _uuid.v4();
-    await saveMenuItem(
-      MenuItem(
-        id: friesId,
-        categoryId: catSides.id,
-        name: 'Masala Fries',
-        nameUr: 'مصالحہ فرائز',
-        basePricePkr: 200,
-        updatedAt: now,
-        variants: [
-          ItemVariant(
-            id: _uuid.v4(),
-            menuItemId: friesId,
-            name: 'Regular',
-            nameUr: 'ریگولر',
-            pricePkr: 200,
-            updatedAt: now,
-          ),
-          ItemVariant(
-            id: _uuid.v4(),
-            menuItemId: friesId,
-            name: 'Large',
-            nameUr: 'لارج',
-            pricePkr: 350,
-            updatedAt: now,
-          ),
-        ],
-      ),
-    );
-
-    await saveMenuItem(MenuItem(
-      id: _uuid.v4(),
-      categoryId: catDrinks.id,
-      name: 'Cold Drink 345ml',
-      nameUr: 'کولڈ ڈرنک 345ml',
-      basePricePkr: 120,
-      updatedAt: now,
-    ));
+    await db.transaction((txn) async {
+      for (final c in MadinaMenuData.categories(now)) {
+        await txn.insert(
+          'categories',
+          c.toMap(),
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+        await _enqueueOutbox(
+          txn,
+          tableName: 'categories',
+          recordId: c.id,
+          operation: 'upsert',
+          payload: c.toCloudJson(),
+        );
+      }
+      for (final item in MadinaMenuData.items(now)) {
+        await txn.insert(
+          'menu_items',
+          item.toMap(),
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+        await _enqueueOutbox(
+          txn,
+          tableName: 'menu_items',
+          recordId: item.id,
+          operation: 'upsert',
+          payload: item.toCloudJson(),
+        );
+        await txn.delete(
+          'item_variants',
+          where: 'menu_item_id = ?',
+          whereArgs: [item.id],
+        );
+        for (final v in item.variants) {
+          await txn.insert(
+            'item_variants',
+            v.toMap(),
+            conflictAlgorithm: ConflictAlgorithm.replace,
+          );
+          await _enqueueOutbox(
+            txn,
+            tableName: 'item_variants',
+            recordId: v.id,
+            operation: 'upsert',
+            payload: v.toCloudJson(),
+          );
+        }
+      }
+    });
   }
 
   Future<void> _enqueueOutbox(

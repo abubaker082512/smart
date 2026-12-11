@@ -332,4 +332,18 @@ void main() {
     expect(items.first.effectiveNameUr, 'چکن بریانی');
     expect(await db.getPendingOutboxCount(), 0);
   });
+
+  test('Madina weekly menu loads all 5 categories and 40 bilingual items',
+      () async {
+    await db.loadMadinaWeeklyMenu();
+    final cats = await db.getCategories();
+    final items = await db.getMenuItems();
+    expect(cats.length, 5);
+    expect(items.length, 40);
+    final karahi = items.firstWhere((m) => m.id == 'm-karahi-full');
+    expect(karahi.basePricePkr, 2100);
+    expect(karahi.nameUr, 'چکن کڑاہی فل');
+    final biryani = items.firstWhere((m) => m.id == 'm-chicken-biryani');
+    expect(biryani.variants.length, 2);
+  });
 }

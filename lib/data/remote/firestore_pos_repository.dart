@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:uuid/uuid.dart';
 import '../../models/pos_models.dart';
 import '../../services/sync_service.dart';
+import '../madina_menu_seed.dart';
 import '../pos_repository.dart';
 
 /// Web/Cloud-backed [PosRepository].
@@ -52,93 +53,18 @@ class FirestorePosRepository implements PosRepository {
       if (_memSeeded || _memCategories.isNotEmpty) return;
       _memSeeded = true;
     }
+    await loadMadinaWeeklyMenu();
+  }
 
+  @override
+  Future<void> loadMadinaWeeklyMenu() async {
     final now = DateTime.now();
-    final catBurgers = Category(
-        id: _uuid.v4(), name: 'Burgers', sortOrder: 1, updatedAt: now);
-    final catRolls = Category(
-        id: _uuid.v4(), name: 'Rolls & Shawarma', sortOrder: 2, updatedAt: now);
-    final catSides = Category(
-        id: _uuid.v4(), name: 'Fries & Sides', sortOrder: 3, updatedAt: now);
-    final catDrinks = Category(
-        id: _uuid.v4(), name: 'Drinks', sortOrder: 4, updatedAt: now);
-
-    for (final c in [catBurgers, catRolls, catSides, catDrinks]) {
+    for (final c in MadinaMenuData.categories(now)) {
       await saveCategory(c);
     }
-
-    final zingerId = _uuid.v4();
-    await saveMenuItem(MenuItem(
-      id: zingerId,
-      categoryId: catBurgers.id,
-      name: 'Zinger Burger',
-      basePricePkr: 450,
-      updatedAt: now,
-      variants: [
-        ItemVariant(
-            id: _uuid.v4(),
-            menuItemId: zingerId,
-            name: 'Single',
-            pricePkr: 450,
-            updatedAt: now),
-        ItemVariant(
-            id: _uuid.v4(),
-            menuItemId: zingerId,
-            name: 'Double',
-            pricePkr: 700,
-            updatedAt: now),
-      ],
-    ));
-    await saveMenuItem(MenuItem(
-      id: _uuid.v4(),
-      categoryId: catBurgers.id,
-      name: 'Beef Smash Burger',
-      basePricePkr: 650,
-      updatedAt: now,
-    ));
-    await saveMenuItem(MenuItem(
-      id: _uuid.v4(),
-      categoryId: catRolls.id,
-      name: 'Chicken Shawarma',
-      basePricePkr: 280,
-      updatedAt: now,
-    ));
-    await saveMenuItem(MenuItem(
-      id: _uuid.v4(),
-      categoryId: catRolls.id,
-      name: 'Zinger Paratha Roll',
-      basePricePkr: 380,
-      updatedAt: now,
-    ));
-    final friesId = _uuid.v4();
-    await saveMenuItem(MenuItem(
-      id: friesId,
-      categoryId: catSides.id,
-      name: 'Masala Fries',
-      basePricePkr: 200,
-      updatedAt: now,
-      variants: [
-        ItemVariant(
-            id: _uuid.v4(),
-            menuItemId: friesId,
-            name: 'Regular',
-            pricePkr: 200,
-            updatedAt: now),
-        ItemVariant(
-            id: _uuid.v4(),
-            menuItemId: friesId,
-            name: 'Large',
-            pricePkr: 350,
-            updatedAt: now),
-      ],
-    ));
-    await saveMenuItem(MenuItem(
-      id: _uuid.v4(),
-      categoryId: catDrinks.id,
-      name: 'Cold Drink 345ml',
-      basePricePkr: 120,
-      updatedAt: now,
-    ));
+    for (final item in MadinaMenuData.items(now)) {
+      await saveMenuItem(item);
+    }
   }
 
   @override

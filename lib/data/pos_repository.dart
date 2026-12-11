@@ -3,6 +3,7 @@ import '../models/pos_models.dart';
 abstract class PosRepository {
   Future<void> close();
   Future<void> seedSampleMenuIfEmpty();
+  Future<void> loadMadinaWeeklyMenu();
 
   Future<AppSettings> getSettings();
   Future<void> saveSettings(AppSettings settings);

@@ -285,6 +285,22 @@ class MenuManagementScreen extends ConsumerWidget {
         title: const Text('Menu & Inventory'),
         actions: [
           TextButton.icon(
+            onPressed: () async {
+              await ref.read(posDatabaseProvider).loadMadinaWeeklyMenu();
+              ref.read(dataRefreshTickProvider.notifier).bump();
+              ref.read(syncServiceProvider).flushOutbox();
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Loaded Madina Weekly Menu (Mon–Sat)'),
+                  ),
+                );
+              }
+            },
+            icon: const Icon(Icons.restaurant_menu),
+            label: const Text('Weekly Menu'),
+          ),
+          TextButton.icon(
             onPressed: () => _addCategoryDialog(context, ref),
             icon: const Icon(Icons.create_new_folder_outlined),
             label: const Text('Category'),
