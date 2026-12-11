@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:sunmi_printer_plus/sunmi_printer_plus.dart';
 import '../models/pos_models.dart';
@@ -20,11 +22,13 @@ class PrintLine {
 class PrintResult {
   final bool printedToHardware;
   final List<PrintLine> lines;
+  final Uint8List? imageBytes;
   final String? errorMessage;
 
   const PrintResult({
     required this.printedToHardware,
     required this.lines,
+    this.imageBytes,
     this.errorMessage,
   });
 }
@@ -290,6 +294,138 @@ class PrinterService {
       ),
       const PrintLine(divider),
     ];
+  }
+
+  Future<Uint8List> renderUrduKotImage(OrderDetails order) async {
+    const double width = 384;
+    const double pad = 12;
+    final painters = <({TextPainter painter, double topSpace, bool center})>[];
+
+    void addText(
+      String text, {
+      double fontSize = 24,
+      bool bold = true,
+      bool center = false,
+      double topSpace = 6,
+      TextDirection dir = TextDirection.rtl,
+    }) {
+      final tp = TextPainter(
+        text: TextSpan(
+          text: text,
+          style: TextStyle(
+            color: Colors.black,
+            fontSize: fontSize,
+            fontWeight: bold ? FontWeight.bold : FontWeight.w500,
+          ),
+        ),
+        textDirection: dir,
+        textAlign: center ? TextAlign.center : TextAlign.right,
+      )..layout(maxWidth: width - pad * 2);
+      painters.add((painter: tp, topSpace: topSpace, center: center));
+    }
+
+    addText('کچن آرڈر (KOT)', fontSize: 26, center: true, topSpace: 4);
+    addText(
+      'آرڈر ${order.formattedOrderNo}  •  ${order.orderType.urduLabel}',
+      fontSize: 28,
+      center: true,
+      topSpace: 6,
+    );
+    addText(
+      formatReceiptTime(order.createdAt),
+      fontSize: 18,
+      bold: false,
+      center: true,
+      topSpace: 4,
+      dir: TextDirection.ltr,
+    );
+    if (order.staffName != null && order.staffName!.isNotEmpty) {
+      addText('آرڈر ٹیکر: ${order.staffName}', fontSize: 20, topSpace: 4);
+    }
+    addText('--------------------------------',
+        fontSize: 18, center: true, topSpace: 6, dir: TextDirection.ltr);
+
+    for (final item in order.items) {
+      addText(
+        '${item.qty}×   ${item.displayNameUr}',
+        fontSize: 25,
+        bold: true,
+        topSpace: 10,
+      );
+      if (item.itemNameUr.isNotEmpty) {
+        addText(
+          '${item.qty}x ${item.displayName}',
+          fontSize: 17,
+          bold: false,
+          topSpace: 2,
+          dir: TextDirection.ltr,
+        );
+      }
+    }
+
+    addText('--------------------------------',
+        fontSize: 18, center: true, topSpace: 10, dir: TextDirection.ltr);
+
+    double totalHeight = pad;
+    for (final p in painters) {
+      totalHeight += p.topSpace + p.painter.height;
+    }
+    totalHeight += pad;
+
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder);
+    canvas.drawRect(
+      Rect.fromLTWH(0, 0, width, totalHeight),
+      Paint()..color = Colors.white,
+    );
+
+    double y = pad;
+    for (final p in painters) {
+      y += p.topSpace;
+      final dx = p.center
+          ? (width - p.painter.width) / 2
+          : (width - pad - p.painter.width);
+      p.painter.paint(canvas, Offset(dx, y));
+      y += p.painter.height;
+    }
+
+    final picture = recorder.endRecording();
+    final img = await picture.toImage(width.toInt(), totalHeight.ceil());
+    final byteData = await img.toByteData(format: ui.ImageByteFormat.png);
+    return byteData!.buffer.asUint8List();
+  }
+
+  Future<PrintResult> printKitchenTicket(
+    OrderDetails order, {
+    required bool isUrdu,
+  }) async {
+    if (!isUrdu) {
+      return printLines(buildKitchenTicketLines(order));
+    }
+    final bytes = await renderUrduKotImage(order);
+    try {
+      await SunmiPrinter.printImage(bytes, align: SunmiPrintAlign.CENTER);
+      await SunmiPrinter.lineWrap(3);
+      return PrintResult(
+        printedToHardware: true,
+        lines: const [],
+        imageBytes: bytes,
+      );
+    } on MissingPluginException {
+      return PrintResult(
+        printedToHardware: false,
+        lines: const [],
+        imageBytes: bytes,
+        errorMessage: 'Sunmi printer service not detected (preview mode).',
+      );
+    } catch (e) {
+      return PrintResult(
+        printedToHardware: false,
+        lines: const [],
+        imageBytes: bytes,
+        errorMessage: 'Printer unavailable: $e',
+      );
+    }
   }
 
   Future<PrintResult> printLines(List<PrintLine> lines) async {

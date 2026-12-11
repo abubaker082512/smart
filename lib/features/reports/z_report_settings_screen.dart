@@ -318,6 +318,32 @@ class _ZReportSettingsScreenState extends ConsumerState<ZReportSettingsScreen> {
             ],
           ),
           const SizedBox(height: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text(
+                'Default KOT Language',
+                style: TextStyle(fontWeight: FontWeight.w600),
+              ),
+              SegmentedButton<KotLanguage>(
+                segments: KotLanguage.values
+                    .map((l) => ButtonSegment(
+                          value: l,
+                          label: Text(l.label),
+                        ))
+                    .toList(),
+                selected: {KotLanguage.fromCode(settings.defaultKotLanguage)},
+                onSelectionChanged: (s) async {
+                  final updated =
+                      settings.copyWith(defaultKotLanguage: s.first.code);
+                  await ref.read(posDatabaseProvider).saveSettings(updated);
+                  await ref.read(syncServiceProvider).syncShopProfile(updated);
+                  ref.read(dataRefreshTickProvider.notifier).bump();
+                },
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
           FilledButton.icon(
             onPressed: () => _saveSettings(settings),
             icon: const Icon(Icons.save),

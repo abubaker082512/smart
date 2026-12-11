@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/pos_models.dart';
 import '../../providers/pos_providers.dart';
+import '../../utils/bilingual_labels.dart';
 import '../../utils/pkr_format.dart';
 import '../../widgets/pos_dialogs.dart';
 
@@ -22,8 +23,8 @@ class OrdersScreen extends ConsumerWidget {
         children: [
           const TabBar(
             tabs: [
-              Tab(text: 'Parked Orders'),
-              Tab(text: 'Recent / History'),
+              Tab(text: BilingualLabels.parkedOrdersTab),
+              Tab(text: BilingualLabels.historyTab),
             ],
           ),
           Expanded(
@@ -100,15 +101,33 @@ class _OrderListView extends ConsumerWidget {
     WidgetRef ref,
     OrderDetails order,
   ) async {
+    final lang = await showDialog<KotLanguage>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: const Text('Print KOT Language • کچن پرچی'),
+        children: [
+          SimpleDialogOption(
+            onPressed: () => Navigator.of(ctx).pop(KotLanguage.ur),
+            child: const Text('اردو (Urdu KOT)', style: TextStyle(fontSize: 16)),
+          ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.of(ctx).pop(KotLanguage.en),
+            child: const Text('English KOT', style: TextStyle(fontSize: 16)),
+          ),
+        ],
+      ),
+    );
+    if (lang == null) return;
     final printer = ref.read(printerServiceProvider);
-    final result = await printer.printLines(
-      printer.buildKitchenTicketLines(order),
+    final result = await printer.printKitchenTicket(
+      order,
+      isUrdu: lang == KotLanguage.ur,
     );
     if (context.mounted) {
       await handlePrintResult(
         context,
         result,
-        title: 'KOT ${order.formattedOrderNo}',
+        title: 'KOT ${order.formattedOrderNo} (${lang.label})',
       );
     }
   }
@@ -161,7 +180,7 @@ class _OrderListView extends ConsumerWidget {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      '${order.formattedOrderNo}  •  ${order.orderType.label}',
+                      '${order.formattedOrderNo}  •  ${order.orderType.bilingualLabel}',
                       style: const TextStyle(
                         fontWeight: FontWeight.bold,
                         fontSize: 15,
@@ -212,17 +231,17 @@ class _OrderListView extends ConsumerWidget {
                     if (isParked && onResume != null)
                       FilledButton.tonal(
                         onPressed: () => onResume!(order),
-                        child: const Text('Resume'),
+                        child: const Text(BilingualLabels.resume),
                       ),
                     OutlinedButton.icon(
                       onPressed: () => _reprintReceipt(context, ref, order),
                       icon: const Icon(Icons.receipt_long, size: 16),
-                      label: const Text('Receipt'),
+                      label: const Text(BilingualLabels.receipt),
                     ),
                     OutlinedButton.icon(
                       onPressed: () => _reprintKot(context, ref, order),
                       icon: const Icon(Icons.restaurant, size: 16),
-                      label: const Text('KOT'),
+                      label: const Text(BilingualLabels.kot),
                     ),
                     if (!isVoided)
                       TextButton(
@@ -230,7 +249,7 @@ class _OrderListView extends ConsumerWidget {
                         style: TextButton.styleFrom(
                           foregroundColor: Colors.red.shade700,
                         ),
-                        child: const Text('Void'),
+                        child: const Text(BilingualLabels.voidBtn),
                       ),
                   ],
                 ),

@@ -157,6 +157,7 @@ class FirestorePosRepository implements PosRepository {
       taxPercent: (d['tax_percent'] as num?)?.toDouble() ?? 0.0,
       trackInventoryEnabled: (d['track_inventory_enabled'] as bool?) ?? false,
       managerPin: (d['manager_pin'] as String?) ?? '1234',
+      defaultKotLanguage: (d['default_kot_language'] as String?) ?? 'ur',
     );
   }
 
@@ -173,6 +174,7 @@ class FirestorePosRepository implements PosRepository {
       'tax_percent': settings.taxPercent,
       'track_inventory_enabled': settings.trackInventoryEnabled,
       'manager_pin': settings.managerPin,
+      'default_kot_language': settings.defaultKotLanguage,
       'updated_at': FieldValue.serverTimestamp(),
     }, SetOptions(merge: true));
   }
@@ -476,7 +478,9 @@ class FirestorePosRepository implements PosRepository {
               orderId: orderId,
               menuItemId: l.menuItemId,
               itemName: l.itemName,
+              itemNameUr: l.itemNameUr,
               variantName: l.variantName,
+              variantNameUr: l.variantNameUr,
               unitPricePkr: l.unitPricePkr,
               qty: l.qty,
               lineTotalPkr: l.lineTotalPkr,

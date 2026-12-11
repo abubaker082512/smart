@@ -10,14 +10,28 @@ class MenuManagementScreen extends ConsumerWidget {
 
   Future<void> _addCategoryDialog(BuildContext context, WidgetRef ref) async {
     final nameCtrl = TextEditingController();
+    final nameUrCtrl = TextEditingController();
     await showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('New Category'),
-        content: TextField(
-          controller: nameCtrl,
-          autofocus: true,
-          decoration: const InputDecoration(labelText: 'Category Name *'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: nameCtrl,
+              autofocus: true,
+              decoration: const InputDecoration(labelText: 'Category Name *'),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: nameUrCtrl,
+              textDirection: TextDirection.rtl,
+              decoration: const InputDecoration(
+                labelText: 'Urdu Name (اردو نام - optional)',
+              ),
+            ),
+          ],
         ),
         actions: [
           TextButton(
@@ -31,6 +45,7 @@ class MenuManagementScreen extends ConsumerWidget {
               final cat = Category(
                 id: const Uuid().v4(),
                 name: name,
+                nameUr: nameUrCtrl.text.trim(),
                 updatedAt: DateTime.now(),
               );
               await ref.read(posDatabaseProvider).saveCategory(cat);
@@ -59,6 +74,7 @@ class MenuManagementScreen extends ConsumerWidget {
     }
 
     final nameCtrl = TextEditingController(text: existing?.name ?? '');
+    final nameUrCtrl = TextEditingController(text: existing?.nameUr ?? '');
     final priceCtrl = TextEditingController(
       text: existing != null ? '${existing.basePricePkr}' : '',
     );
@@ -95,6 +111,14 @@ class MenuManagementScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: 8),
                 TextField(
+                  controller: nameUrCtrl,
+                  textDirection: TextDirection.rtl,
+                  decoration: const InputDecoration(
+                    labelText: 'Urdu Name (اردو نام - optional)',
+                  ),
+                ),
+                const SizedBox(height: 8),
+                TextField(
                   controller: priceCtrl,
                   keyboardType: TextInputType.number,
                   decoration:
@@ -117,6 +141,7 @@ class MenuManagementScreen extends ConsumerWidget {
                     TextButton.icon(
                       onPressed: () async {
                         final vNameCtrl = TextEditingController();
+                        final vNameUrCtrl = TextEditingController();
                         final vPriceCtrl = TextEditingController();
                         final added = await showDialog<ItemVariant>(
                           context: ctx,
@@ -129,6 +154,13 @@ class MenuManagementScreen extends ConsumerWidget {
                                   controller: vNameCtrl,
                                   decoration: const InputDecoration(
                                     labelText: 'Variant (e.g., Large)',
+                                  ),
+                                ),
+                                TextField(
+                                  controller: vNameUrCtrl,
+                                  textDirection: TextDirection.rtl,
+                                  decoration: const InputDecoration(
+                                    labelText: 'Urdu (اردو - optional)',
                                   ),
                                 ),
                                 TextField(
@@ -154,6 +186,7 @@ class MenuManagementScreen extends ConsumerWidget {
                                     id: const Uuid().v4(),
                                     menuItemId: itemId,
                                     name: n,
+                                    nameUr: vNameUrCtrl.text.trim(),
                                     pricePkr: p,
                                     updatedAt: DateTime.now(),
                                   ));
@@ -221,6 +254,7 @@ class MenuManagementScreen extends ConsumerWidget {
                   id: itemId,
                   categoryId: selectedCatId,
                   name: name,
+                  nameUr: nameUrCtrl.text.trim(),
                   basePricePkr: basePrice,
                   isAvailable: isAvailable,
                   updatedAt: DateTime.now(),

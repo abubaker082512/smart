@@ -150,7 +150,9 @@ class CartNotifier extends Notifier<CartState> {
         CartLine(
           menuItemId: item.id,
           itemName: item.name,
+          itemNameUr: item.nameUr,
           variantName: variantName,
+          variantNameUr: variant?.nameUr ?? '',
           unitPricePkr: price,
           qty: 1,
         ),
@@ -180,7 +182,9 @@ class CartNotifier extends Notifier<CartState> {
         .map((i) => CartLine(
               menuItemId: i.menuItemId,
               itemName: i.itemName,
+              itemNameUr: i.itemNameUr,
               variantName: i.variantName,
+              variantNameUr: i.variantNameUr,
               unitPricePkr: i.unitPricePkr,
               qty: i.qty,
             ))

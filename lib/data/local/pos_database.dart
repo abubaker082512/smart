@@ -23,7 +23,7 @@ class PosDatabase implements PosRepository {
     _db = await dbFactory.openDatabase(
       dbPath,
       options: OpenDatabaseOptions(
-        version: 3,
+        version: 4,
         onConfigure: (db) async {
           await db.execute('PRAGMA foreign_keys = ON');
         },
@@ -44,6 +44,20 @@ class PosDatabase implements PosRepository {
     }
     if (oldVersion < 3) {
       await _createV3Tables(db);
+    }
+    if (oldVersion < 4) {
+      await db.execute(
+          "ALTER TABLE categories ADD COLUMN name_ur TEXT NOT NULL DEFAULT ''");
+      await db.execute(
+          "ALTER TABLE menu_items ADD COLUMN name_ur TEXT NOT NULL DEFAULT ''");
+      await db.execute(
+          "ALTER TABLE item_variants ADD COLUMN name_ur TEXT NOT NULL DEFAULT ''");
+      await db.execute(
+          "ALTER TABLE order_items ADD COLUMN item_name_ur TEXT NOT NULL DEFAULT ''");
+      await db.execute(
+          "ALTER TABLE order_items ADD COLUMN variant_name_ur TEXT NOT NULL DEFAULT ''");
+      await db.execute(
+          "ALTER TABLE app_settings ADD COLUMN default_kot_language TEXT NOT NULL DEFAULT 'ur'");
     }
   }
 
@@ -99,6 +113,7 @@ class PosDatabase implements PosRepository {
       CREATE TABLE categories (
         id TEXT PRIMARY KEY,
         name TEXT NOT NULL,
+        name_ur TEXT NOT NULL DEFAULT '',
         sort_order INTEGER NOT NULL DEFAULT 0,
         is_active INTEGER NOT NULL DEFAULT 1,
         updated_at TEXT NOT NULL
@@ -110,6 +125,7 @@ class PosDatabase implements PosRepository {
         id TEXT PRIMARY KEY,
         category_id TEXT NOT NULL,
         name TEXT NOT NULL,
+        name_ur TEXT NOT NULL DEFAULT '',
         base_price_pkr INTEGER NOT NULL,
         is_available INTEGER NOT NULL DEFAULT 1,
         track_inventory INTEGER NOT NULL DEFAULT 0,
@@ -124,6 +140,7 @@ class PosDatabase implements PosRepository {
         id TEXT PRIMARY KEY,
         menu_item_id TEXT NOT NULL,
         name TEXT NOT NULL,
+        name_ur TEXT NOT NULL DEFAULT '',
         price_pkr INTEGER NOT NULL,
         updated_at TEXT NOT NULL,
         FOREIGN KEY (menu_item_id) REFERENCES menu_items(id) ON DELETE CASCADE
@@ -167,7 +184,9 @@ class PosDatabase implements PosRepository {
         order_id TEXT NOT NULL,
         menu_item_id TEXT NOT NULL,
         item_name TEXT NOT NULL,
+        item_name_ur TEXT NOT NULL DEFAULT '',
         variant_name TEXT,
+        variant_name_ur TEXT NOT NULL DEFAULT '',
         unit_price_pkr INTEGER NOT NULL,
         qty INTEGER NOT NULL,
         line_total_pkr INTEGER NOT NULL,
@@ -225,6 +244,7 @@ class PosDatabase implements PosRepository {
         tax_percent REAL NOT NULL DEFAULT 0,
         track_inventory_enabled INTEGER NOT NULL DEFAULT 0,
         manager_pin TEXT NOT NULL DEFAULT '1234',
+        default_kot_language TEXT NOT NULL DEFAULT 'ur',
         supabase_url TEXT NOT NULL DEFAULT '',
         supabase_anon_key TEXT NOT NULL DEFAULT ''
       )
@@ -247,24 +267,28 @@ class PosDatabase implements PosRepository {
     final catBurgers = Category(
       id: _uuid.v4(),
       name: 'Burgers',
+      nameUr: 'برگرز',
       sortOrder: 1,
       updatedAt: now,
     );
     final catRolls = Category(
       id: _uuid.v4(),
       name: 'Rolls & Shawarma',
+      nameUr: 'رولز اور شوارما',
       sortOrder: 2,
       updatedAt: now,
     );
     final catSides = Category(
       id: _uuid.v4(),
       name: 'Fries & Sides',
+      nameUr: 'فرائز اور سائیڈز',
       sortOrder: 3,
       updatedAt: now,
     );
     final catDrinks = Category(
       id: _uuid.v4(),
       name: 'Drinks',
+      nameUr: 'مشروبات',
       sortOrder: 4,
       updatedAt: now,
     );
@@ -279,6 +303,7 @@ class PosDatabase implements PosRepository {
         id: zingerId,
         categoryId: catBurgers.id,
         name: 'Zinger Burger',
+        nameUr: 'زنگر برگر',
         basePricePkr: 450,
         updatedAt: now,
         variants: [
@@ -286,6 +311,7 @@ class PosDatabase implements PosRepository {
             id: _uuid.v4(),
             menuItemId: zingerId,
             name: 'Single',
+            nameUr: 'سنگل',
             pricePkr: 450,
             updatedAt: now,
           ),
@@ -293,6 +319,7 @@ class PosDatabase implements PosRepository {
             id: _uuid.v4(),
             menuItemId: zingerId,
             name: 'Double',
+            nameUr: 'ڈبل',
             pricePkr: 700,
             updatedAt: now,
           ),
@@ -304,6 +331,7 @@ class PosDatabase implements PosRepository {
       id: _uuid.v4(),
       categoryId: catBurgers.id,
       name: 'Beef Smash Burger',
+      nameUr: 'بیف سمیش برگر',
       basePricePkr: 650,
       updatedAt: now,
     ));
@@ -312,6 +340,7 @@ class PosDatabase implements PosRepository {
       id: _uuid.v4(),
       categoryId: catRolls.id,
       name: 'Chicken Shawarma',
+      nameUr: 'چکن شوارما',
       basePricePkr: 280,
       updatedAt: now,
     ));
@@ -320,6 +349,7 @@ class PosDatabase implements PosRepository {
       id: _uuid.v4(),
       categoryId: catRolls.id,
       name: 'Zinger Paratha Roll',
+      nameUr: 'زنگر پراٹھا رول',
       basePricePkr: 380,
       updatedAt: now,
     ));
@@ -330,6 +360,7 @@ class PosDatabase implements PosRepository {
         id: friesId,
         categoryId: catSides.id,
         name: 'Masala Fries',
+        nameUr: 'مصالحہ فرائز',
         basePricePkr: 200,
         updatedAt: now,
         variants: [
@@ -337,6 +368,7 @@ class PosDatabase implements PosRepository {
             id: _uuid.v4(),
             menuItemId: friesId,
             name: 'Regular',
+            nameUr: 'ریگولر',
             pricePkr: 200,
             updatedAt: now,
           ),
@@ -344,6 +376,7 @@ class PosDatabase implements PosRepository {
             id: _uuid.v4(),
             menuItemId: friesId,
             name: 'Large',
+            nameUr: 'لارج',
             pricePkr: 350,
             updatedAt: now,
           ),
@@ -355,6 +388,7 @@ class PosDatabase implements PosRepository {
       id: _uuid.v4(),
       categoryId: catDrinks.id,
       name: 'Cold Drink 345ml',
+      nameUr: 'کولڈ ڈرنک 345ml',
       basePricePkr: 120,
       updatedAt: now,
     ));
@@ -768,7 +802,9 @@ class PosDatabase implements PosRepository {
           orderId: orderId,
           menuItemId: line.menuItemId,
           itemName: line.itemName,
+          itemNameUr: line.itemNameUr,
           variantName: line.variantName,
+          variantNameUr: line.variantNameUr,
           unitPricePkr: line.unitPricePkr,
           qty: line.qty,
           lineTotalPkr: line.lineTotalPkr,

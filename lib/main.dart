@@ -17,6 +17,7 @@ import 'firebase_options.dart';
 import 'models/pos_models.dart';
 import 'providers/pos_providers.dart';
 import 'services/sync_service.dart';
+import 'utils/bilingual_labels.dart';
 import 'widgets/pos_dialogs.dart';
 
 Future<void> main() async {
@@ -362,15 +363,15 @@ class _PosHomeShellState extends ConsumerState<PosHomeShell> {
         destinations: const [
           NavigationDestination(
             icon: Icon(Icons.point_of_sale),
-            label: 'POS',
+            label: BilingualLabels.navPos,
           ),
           NavigationDestination(
             icon: Icon(Icons.receipt_long),
-            label: 'Orders',
+            label: BilingualLabels.navOrders,
           ),
           NavigationDestination(
             icon: Icon(Icons.account_balance_wallet),
-            label: 'Khata',
+            label: BilingualLabels.navKhata,
           ),
         ],
       ),

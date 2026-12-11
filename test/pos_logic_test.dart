@@ -240,4 +240,49 @@ void main() {
     final updated = await db.authenticatePosUser('cashier1', 'newpass99');
     expect(updated?.displayName, 'Counter Cashier');
   });
+
+  test('Urdu menu names persist and Urdu KOT renders valid 384px PNG image',
+      () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    final now = DateTime.now();
+    await db.saveCategory(Category(
+      id: 'cat-ur',
+      name: 'Burgers',
+      nameUr: 'برگرز',
+      updatedAt: now,
+    ));
+    await db.saveMenuItem(MenuItem(
+      id: 'item-ur',
+      categoryId: 'cat-ur',
+      name: 'Zinger Burger',
+      nameUr: 'زنگر برگر',
+      basePricePkr: 450,
+      updatedAt: now,
+    ));
+
+    final items = await db.getMenuItems();
+    expect(items.first.nameUr, 'زنگر برگر');
+
+    final order = await db.createOrder(
+      lines: const [
+        CartLine(
+          menuItemId: 'item-ur',
+          itemName: 'Zinger Burger',
+          itemNameUr: 'زنگر برگر',
+          unitPricePkr: 450,
+          qty: 2,
+        ),
+      ],
+      orderType: OrderType.takeaway,
+      status: OrderStatus.completed,
+      payments: const [
+        OrderPaymentInput(method: PaymentMethod.cash, amountPkr: 900),
+      ],
+    );
+
+    expect(order.items.first.displayNameUr, 'زنگر برگر');
+    final png = await PrinterService().renderUrduKotImage(order);
+    expect(png.length, greaterThan(100));
+    expect(png.sublist(0, 4), [137, 80, 78, 71]);
+  });
 }

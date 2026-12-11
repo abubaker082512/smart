@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/pos_models.dart';
 import '../../providers/pos_providers.dart';
+import '../../utils/bilingual_labels.dart';
 import '../../utils/pkr_format.dart';
 import 'checkout_sheet.dart';
 
@@ -87,7 +88,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        'Current Cart',
+                        BilingualLabels.currentOrder,
                         style: Theme.of(context).textTheme.titleLarge,
                       ),
                       TextButton(
@@ -95,7 +96,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                           ref.read(cartProvider.notifier).clear();
                           Navigator.of(ctx).pop();
                         },
-                        child: const Text('Clear'),
+                        child: const Text(BilingualLabels.clear),
                       ),
                     ],
                   ),
@@ -195,7 +196,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
             padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
             child: TextField(
               decoration: InputDecoration(
-                hintText: 'Search menu item...',
+                hintText: BilingualLabels.searchMenu,
                 prefixIcon: const Icon(Icons.search),
                 filled: true,
                 fillColor: Colors.white,
@@ -219,7 +220,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                   Padding(
                     padding: const EdgeInsets.only(right: 8),
                     child: ChoiceChip(
-                      label: const Text('All'),
+                      label: const Text(BilingualLabels.allCategories),
                       selected: _selectedCategoryId == null,
                       selectedColor: const Color(0xFF1A1A2E),
                       labelStyle: TextStyle(
@@ -238,7 +239,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                     return Padding(
                       padding: const EdgeInsets.only(right: 8),
                       child: ChoiceChip(
-                        label: Text(c.name),
+                        label: Text(c.bilingualName),
                         selected: isSelected,
                         selectedColor: color,
                         labelStyle: TextStyle(
@@ -309,17 +310,37 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                                   mainAxisAlignment:
                                       MainAxisAlignment.spaceBetween,
                                   children: [
-                                    Text(
-                                      item.name,
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.w700,
-                                        fontSize: 14,
-                                        color: item.isAvailable
-                                            ? const Color(0xFF111827)
-                                            : Colors.grey.shade600,
-                                      ),
+                                    Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          item.name,
+                                          maxLines: item.nameUr.isEmpty ? 2 : 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontWeight: FontWeight.w700,
+                                            fontSize: 13.5,
+                                            color: item.isAvailable
+                                                ? const Color(0xFF111827)
+                                                : Colors.grey.shade600,
+                                          ),
+                                        ),
+                                        if (item.nameUr.isNotEmpty)
+                                          Text(
+                                            item.nameUr,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            textDirection: TextDirection.rtl,
+                                            style: TextStyle(
+                                              fontSize: 12.5,
+                                              fontWeight: FontWeight.w600,
+                                              color: item.isAvailable
+                                                  ? accent
+                                                  : Colors.grey.shade500,
+                                            ),
+                                          ),
+                                      ],
                                     ),
                                     Row(
                                       mainAxisAlignment:
@@ -398,7 +419,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
-                            '${cart.itemCount} items  •  Tap to edit',
+                            '${cart.itemCount} items  •  ${BilingualLabels.tapToEdit}',
                             style: const TextStyle(
                                 fontSize: 12, color: Colors.white70),
                           ),
@@ -420,7 +441,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                     ),
                     onPressed: () => _openCheckout(settings),
                     icon: const Icon(Icons.payment),
-                    label: const Text('Checkout'),
+                    label: const Text(BilingualLabels.checkout),
                   ),
                 ],
               ),
@@ -449,17 +470,17 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      'Current Order (${cart.itemCount})',
+                      '${BilingualLabels.currentOrder} (${cart.itemCount})',
                       style: const TextStyle(
                         color: Colors.white,
                         fontWeight: FontWeight.bold,
-                        fontSize: 16,
+                        fontSize: 14.5,
                       ),
                     ),
                     if (cart.lines.isNotEmpty)
                       TextButton(
                         onPressed: () => ref.read(cartProvider.notifier).clear(),
-                        child: const Text('Clear',
+                        child: const Text(BilingualLabels.clear,
                             style: TextStyle(color: Color(0xFFFF922B))),
                       ),
                   ],
@@ -469,7 +490,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                 child: cart.lines.isEmpty
                     ? const Center(
                         child: Text(
-                          'Tap any menu item\nto add to order',
+                          BilingualLabels.tapToAdd,
                           textAlign: TextAlign.center,
                           style: TextStyle(color: Colors.black45),
                         ),
@@ -531,7 +552,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text('Subtotal',
+                        const Text(BilingualLabels.subtotal,
                             style: TextStyle(fontWeight: FontWeight.w600)),
                         Text(
                           formatPkr(cart.subtotalPkr),
@@ -553,7 +574,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                           ? null
                           : () => _openCheckout(settings),
                       icon: const Icon(Icons.payment),
-                      label: const Text('Proceed to Checkout'),
+                      label: const Text(BilingualLabels.proceedCheckout),
                     ),
                   ],
                 ),

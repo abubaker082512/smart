@@ -1,16 +1,31 @@
 enum OrderType {
-  dineIn('dine_in', 'Dine-In'),
-  takeaway('takeaway', 'Takeaway'),
-  delivery('delivery', 'Delivery');
+  dineIn('dine_in', 'Dine-In', 'ڈائن ان'),
+  takeaway('takeaway', 'Takeaway', 'ٹیک اوے'),
+  delivery('delivery', 'Delivery', 'ڈیلیوری');
 
-  const OrderType(this.dbValue, this.label);
+  const OrderType(this.dbValue, this.label, this.urduLabel);
   final String dbValue;
   final String label;
+  final String urduLabel;
+
+  String get bilingualLabel => '$label • $urduLabel';
 
   static OrderType fromDb(String value) => OrderType.values.firstWhere(
         (e) => e.dbValue == value,
         orElse: () => OrderType.takeaway,
       );
+}
+
+enum KotLanguage {
+  ur('ur', 'اردو'),
+  en('en', 'English');
+
+  const KotLanguage(this.code, this.label);
+  final String code;
+  final String label;
+
+  static KotLanguage fromCode(String? code) =>
+      code == 'en' ? KotLanguage.en : KotLanguage.ur;
 }
 
 enum OrderStatus {
@@ -178,6 +193,7 @@ class PosUser {
 class Category {
   final String id;
   final String name;
+  final String nameUr;
   final int sortOrder;
   final bool isActive;
   final DateTime updatedAt;
@@ -185,14 +201,18 @@ class Category {
   const Category({
     required this.id,
     required this.name,
+    this.nameUr = '',
     this.sortOrder = 0,
     this.isActive = true,
     required this.updatedAt,
   });
 
+  String get bilingualName => nameUr.isEmpty ? name : '$name • $nameUr';
+
   Map<String, dynamic> toMap() => {
         'id': id,
         'name': name,
+        'name_ur': nameUr,
         'sort_order': sortOrder,
         'is_active': isActive ? 1 : 0,
         'updated_at': updatedAt.toIso8601String(),
@@ -201,6 +221,7 @@ class Category {
   Map<String, dynamic> toCloudJson() => {
         'id': id,
         'name': name,
+        'name_ur': nameUr,
         'sort_order': sortOrder,
         'is_active': isActive,
         'updated_at': updatedAt.toIso8601String(),
@@ -209,6 +230,7 @@ class Category {
   factory Category.fromMap(Map<String, dynamic> map) => Category(
         id: map['id'] as String,
         name: map['name'] as String,
+        nameUr: (map['name_ur'] as String?) ?? '',
         sortOrder: (map['sort_order'] as num?)?.toInt() ?? 0,
         isActive: (map['is_active'] as num?) != 0,
         updatedAt: DateTime.parse(map['updated_at'] as String),
@@ -219,6 +241,7 @@ class ItemVariant {
   final String id;
   final String menuItemId;
   final String name;
+  final String nameUr;
   final int pricePkr;
   final DateTime updatedAt;
 
@@ -226,14 +249,18 @@ class ItemVariant {
     required this.id,
     required this.menuItemId,
     required this.name,
+    this.nameUr = '',
     required this.pricePkr,
     required this.updatedAt,
   });
+
+  String get bilingualName => nameUr.isEmpty ? name : '$name • $nameUr';
 
   Map<String, dynamic> toMap() => {
         'id': id,
         'menu_item_id': menuItemId,
         'name': name,
+        'name_ur': nameUr,
         'price_pkr': pricePkr,
         'updated_at': updatedAt.toIso8601String(),
       };
@@ -244,6 +271,7 @@ class ItemVariant {
         id: map['id'] as String,
         menuItemId: map['menu_item_id'] as String,
         name: map['name'] as String,
+        nameUr: (map['name_ur'] as String?) ?? '',
         pricePkr: (map['price_pkr'] as num).toInt(),
         updatedAt: DateTime.parse(map['updated_at'] as String),
       );
@@ -253,6 +281,7 @@ class MenuItem {
   final String id;
   final String categoryId;
   final String name;
+  final String nameUr;
   final int basePricePkr;
   final bool isAvailable;
   final bool trackInventory;
@@ -264,6 +293,7 @@ class MenuItem {
     required this.id,
     required this.categoryId,
     required this.name,
+    this.nameUr = '',
     required this.basePricePkr,
     this.isAvailable = true,
     this.trackInventory = false,
@@ -276,6 +306,7 @@ class MenuItem {
         'id': id,
         'category_id': categoryId,
         'name': name,
+        'name_ur': nameUr,
         'base_price_pkr': basePricePkr,
         'is_available': isAvailable ? 1 : 0,
         'track_inventory': trackInventory ? 1 : 0,
@@ -287,6 +318,7 @@ class MenuItem {
         'id': id,
         'category_id': categoryId,
         'name': name,
+        'name_ur': nameUr,
         'base_price_pkr': basePricePkr,
         'is_available': isAvailable,
         'track_inventory': trackInventory,
@@ -302,6 +334,7 @@ class MenuItem {
         id: map['id'] as String,
         categoryId: map['category_id'] as String,
         name: map['name'] as String,
+        nameUr: (map['name_ur'] as String?) ?? '',
         basePricePkr: (map['base_price_pkr'] as num).toInt(),
         isAvailable: (map['is_available'] as num?) != 0,
         trackInventory: (map['track_inventory'] as num?) == 1,
@@ -352,14 +385,18 @@ class Customer {
 class CartLine {
   final String menuItemId;
   final String itemName;
+  final String itemNameUr;
   final String? variantName;
+  final String variantNameUr;
   final int unitPricePkr;
   final int qty;
 
   const CartLine({
     required this.menuItemId,
     required this.itemName,
+    this.itemNameUr = '',
     this.variantName,
+    this.variantNameUr = '',
     required this.unitPricePkr,
     required this.qty,
   });
@@ -369,10 +406,19 @@ class CartLine {
   String get displayName =>
       variantName == null ? itemName : '$itemName ($variantName)';
 
+  String get displayNameUr {
+    final base = itemNameUr.isNotEmpty ? itemNameUr : itemName;
+    if (variantName == null) return base;
+    final v = variantNameUr.isNotEmpty ? variantNameUr : variantName!;
+    return '$base ($v)';
+  }
+
   CartLine copyWith({int? qty}) => CartLine(
         menuItemId: menuItemId,
         itemName: itemName,
+        itemNameUr: itemNameUr,
         variantName: variantName,
+        variantNameUr: variantNameUr,
         unitPricePkr: unitPricePkr,
         qty: qty ?? this.qty,
       );
@@ -395,7 +441,9 @@ class OrderItemRecord {
   final String orderId;
   final String menuItemId;
   final String itemName;
+  final String itemNameUr;
   final String? variantName;
+  final String variantNameUr;
   final int unitPricePkr;
   final int qty;
   final int lineTotalPkr;
@@ -405,7 +453,9 @@ class OrderItemRecord {
     required this.orderId,
     required this.menuItemId,
     required this.itemName,
+    this.itemNameUr = '',
     this.variantName,
+    this.variantNameUr = '',
     required this.unitPricePkr,
     required this.qty,
     required this.lineTotalPkr,
@@ -414,12 +464,21 @@ class OrderItemRecord {
   String get displayName =>
       variantName == null ? itemName : '$itemName ($variantName)';
 
+  String get displayNameUr {
+    final base = itemNameUr.isNotEmpty ? itemNameUr : itemName;
+    if (variantName == null) return base;
+    final v = variantNameUr.isNotEmpty ? variantNameUr : variantName!;
+    return '$base ($v)';
+  }
+
   Map<String, dynamic> toMap() => {
         'id': id,
         'order_id': orderId,
         'menu_item_id': menuItemId,
         'item_name': itemName,
+        'item_name_ur': itemNameUr,
         'variant_name': variantName,
+        'variant_name_ur': variantNameUr,
         'unit_price_pkr': unitPricePkr,
         'qty': qty,
         'line_total_pkr': lineTotalPkr,
@@ -430,7 +489,9 @@ class OrderItemRecord {
         orderId: map['order_id'] as String,
         menuItemId: map['menu_item_id'] as String,
         itemName: map['item_name'] as String,
+        itemNameUr: (map['item_name_ur'] as String?) ?? '',
         variantName: map['variant_name'] as String?,
+        variantNameUr: (map['variant_name_ur'] as String?) ?? '',
         unitPricePkr: (map['unit_price_pkr'] as num).toInt(),
         qty: (map['qty'] as num).toInt(),
         lineTotalPkr: (map['line_total_pkr'] as num).toInt(),
@@ -687,6 +748,7 @@ class AppSettings {
   final double taxPercent;
   final bool trackInventoryEnabled;
   final String managerPin;
+  final String defaultKotLanguage;
   final String supabaseUrl;
   final String supabaseAnonKey;
 
@@ -698,12 +760,15 @@ class AppSettings {
     this.taxPercent = 0.0,
     this.trackInventoryEnabled = false,
     this.managerPin = '1234',
+    this.defaultKotLanguage = 'ur',
     this.supabaseUrl = '',
     this.supabaseAnonKey = '',
   });
 
   bool get hasSupabaseConfig =>
       supabaseUrl.trim().isNotEmpty && supabaseAnonKey.trim().isNotEmpty;
+
+  bool get isDefaultKotUrdu => defaultKotLanguage != 'en';
 
   Map<String, dynamic> toMap() => {
         'id': 1,
@@ -714,6 +779,7 @@ class AppSettings {
         'tax_percent': taxPercent,
         'track_inventory_enabled': trackInventoryEnabled ? 1 : 0,
         'manager_pin': managerPin,
+        'default_kot_language': defaultKotLanguage,
         'supabase_url': supabaseUrl,
         'supabase_anon_key': supabaseAnonKey,
       };
@@ -727,6 +793,8 @@ class AppSettings {
         taxPercent: (map['tax_percent'] as num?)?.toDouble() ?? 0.0,
         trackInventoryEnabled: (map['track_inventory_enabled'] as num?) == 1,
         managerPin: (map['manager_pin'] as String?) ?? '1234',
+        defaultKotLanguage:
+            (map['default_kot_language'] as String?) ?? 'ur',
         supabaseUrl: (map['supabase_url'] as String?) ?? '',
         supabaseAnonKey: (map['supabase_anon_key'] as String?) ?? '',
       );
@@ -739,6 +807,7 @@ class AppSettings {
     double? taxPercent,
     bool? trackInventoryEnabled,
     String? managerPin,
+    String? defaultKotLanguage,
     String? supabaseUrl,
     String? supabaseAnonKey,
   }) =>
@@ -751,6 +820,7 @@ class AppSettings {
         trackInventoryEnabled:
             trackInventoryEnabled ?? this.trackInventoryEnabled,
         managerPin: managerPin ?? this.managerPin,
+        defaultKotLanguage: defaultKotLanguage ?? this.defaultKotLanguage,
         supabaseUrl: supabaseUrl ?? this.supabaseUrl,
         supabaseAnonKey: supabaseAnonKey ?? this.supabaseAnonKey,
       );

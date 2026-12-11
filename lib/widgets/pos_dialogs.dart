@@ -99,30 +99,34 @@ Future<void> handlePrintResult(
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: Colors.grey.shade100,
+                color: result.imageBytes != null
+                    ? Colors.white
+                    : Colors.grey.shade100,
                 border: Border.all(color: Colors.grey.shade400),
                 borderRadius: BorderRadius.circular(6),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: result.lines.map((line) {
-                  final textAlign = switch (line.align) {
-                    SunmiPrintAlign.CENTER => TextAlign.center,
-                    SunmiPrintAlign.RIGHT => TextAlign.right,
-                    _ => TextAlign.left,
-                  };
-                  return Text(
-                    line.text,
-                    textAlign: textAlign,
-                    style: TextStyle(
-                      fontFamily: 'monospace',
-                      fontSize: line.fontSize >= 28 ? 14 : 11.5,
-                      fontWeight:
-                          line.bold ? FontWeight.bold : FontWeight.normal,
+              child: result.imageBytes != null
+                  ? Image.memory(result.imageBytes!, fit: BoxFit.contain)
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: result.lines.map((line) {
+                        final textAlign = switch (line.align) {
+                          SunmiPrintAlign.CENTER => TextAlign.center,
+                          SunmiPrintAlign.RIGHT => TextAlign.right,
+                          _ => TextAlign.left,
+                        };
+                        return Text(
+                          line.text,
+                          textAlign: textAlign,
+                          style: TextStyle(
+                            fontFamily: 'monospace',
+                            fontSize: line.fontSize >= 28 ? 14 : 11.5,
+                            fontWeight:
+                                line.bold ? FontWeight.bold : FontWeight.normal,
+                          ),
+                        );
+                      }).toList(),
                     ),
-                  );
-                }).toList(),
-              ),
             ),
           ],
         ),

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 import '../../models/pos_models.dart';
 import '../../providers/pos_providers.dart';
+import '../../utils/bilingual_labels.dart';
 import '../../utils/pkr_format.dart';
 import '../../widgets/pos_dialogs.dart';
 
@@ -26,11 +27,13 @@ class _CheckoutSheetState extends ConsumerState<CheckoutSheet> {
   Customer? _selectedCustomer;
   StaffMember? _selectedOrderTaker;
   bool _printKot = true;
+  late KotLanguage _kotLang;
   bool _saving = false;
 
   @override
   void initState() {
     super.initState();
+    _kotLang = KotLanguage.fromCode(widget.settings.defaultKotLanguage);
     final cart = ref.read(cartProvider);
     final total = _computeTotal(cart.subtotalPkr);
     _cashCtrl.text = total.toString();
@@ -193,7 +196,17 @@ class _CheckoutSheetState extends ConsumerState<CheckoutSheet> {
         printer.buildCustomerReceiptLines(order, widget.settings),
       );
       if (_printKot) {
-        await printer.printLines(printer.buildKitchenTicketLines(order));
+        final kotRes = await printer.printKitchenTicket(
+          order,
+          isUrdu: _kotLang == KotLanguage.ur,
+        );
+        if (mounted && !kotRes.printedToHardware) {
+          await handlePrintResult(
+            context,
+            kotRes,
+            title: 'KOT ${order.formattedOrderNo} (${_kotLang.label})',
+          );
+        }
       }
 
       if (mounted) {
@@ -250,7 +263,7 @@ class _CheckoutSheetState extends ConsumerState<CheckoutSheet> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    'Checkout (${cart.itemCount} items)',
+                    '${BilingualLabels.checkout} (${cart.itemCount})',
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
                   Text(
@@ -265,7 +278,14 @@ class _CheckoutSheetState extends ConsumerState<CheckoutSheet> {
               const SizedBox(height: 10),
               SegmentedButton<OrderType>(
                 segments: OrderType.values
-                    .map((t) => ButtonSegment(value: t, label: Text(t.label)))
+                    .map((t) => ButtonSegment(
+                          value: t,
+                          label: Text(
+                            '${t.label}\n${t.urduLabel}',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(fontSize: 11.5),
+                          ),
+                        ))
                     .toList(),
                 selected: {cart.orderType},
                 onSelectionChanged: (s) =>
@@ -279,8 +299,9 @@ class _CheckoutSheetState extends ConsumerState<CheckoutSheet> {
                       controller: _discountCtrl,
                       keyboardType: TextInputType.number,
                       decoration: InputDecoration(
-                        labelText:
-                            _discountIsPercent ? 'Discount (%)' : 'Discount (Rs)',
+                        labelText: _discountIsPercent
+                            ? BilingualLabels.discountPct
+                            : BilingualLabels.discountRs,
                         isDense: true,
                         border: const OutlineInputBorder(),
                       ),
@@ -305,17 +326,18 @@ class _CheckoutSheetState extends ConsumerState<CheckoutSheet> {
               const SizedBox(height: 12),
               Wrap(
                 spacing: 8,
+                runSpacing: 6,
                 children: [
                   ActionChip(
-                    label: const Text('Full Cash'),
+                    label: const Text(BilingualLabels.fullCash),
                     onPressed: () => _fillFullAmount(PaymentMethod.cash),
                   ),
                   ActionChip(
-                    label: const Text('Full Digital'),
+                    label: const Text(BilingualLabels.fullDigital),
                     onPressed: () => _fillFullAmount(PaymentMethod.digital),
                   ),
                   ActionChip(
-                    label: const Text('Full Credit'),
+                    label: const Text(BilingualLabels.fullCredit),
                     onPressed: () => _fillFullAmount(PaymentMethod.credit),
                   ),
                 ],
@@ -325,7 +347,7 @@ class _CheckoutSheetState extends ConsumerState<CheckoutSheet> {
                 controller: _cashCtrl,
                 keyboardType: TextInputType.number,
                 decoration: const InputDecoration(
-                  labelText: 'Cash (PKR)',
+                  labelText: BilingualLabels.cashPkr,
                   prefixIcon: Icon(Icons.payments_outlined),
                   isDense: true,
                   border: OutlineInputBorder(),
@@ -341,7 +363,7 @@ class _CheckoutSheetState extends ConsumerState<CheckoutSheet> {
                       controller: _digitalCtrl,
                       keyboardType: TextInputType.number,
                       decoration: const InputDecoration(
-                        labelText: 'Digital (PKR)',
+                        labelText: BilingualLabels.digitalPkr,
                         prefixIcon: Icon(Icons.qr_code_2),
                         isDense: true,
                         border: OutlineInputBorder(),
@@ -382,7 +404,7 @@ class _CheckoutSheetState extends ConsumerState<CheckoutSheet> {
                       controller: _creditCtrl,
                       keyboardType: TextInputType.number,
                       decoration: const InputDecoration(
-                        labelText: 'Credit / Khata (PKR)',
+                        labelText: BilingualLabels.creditKhataPkr,
                         prefixIcon: Icon(Icons.account_balance_wallet_outlined),
                         isDense: true,
                         border: OutlineInputBorder(),
@@ -395,7 +417,7 @@ class _CheckoutSheetState extends ConsumerState<CheckoutSheet> {
                     onPressed: _pickOrCreateCustomer,
                     icon: const Icon(Icons.person_search, size: 18),
                     label: Text(
-                      _selectedCustomer?.name ?? 'Customer',
+                      _selectedCustomer?.name ?? BilingualLabels.customerBtn,
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
@@ -404,7 +426,7 @@ class _CheckoutSheetState extends ConsumerState<CheckoutSheet> {
               const SizedBox(height: 6),
               Text(
                 remaining == 0
-                    ? 'Payment balanced'
+                    ? BilingualLabels.paymentBalanced
                     : (remaining > 0
                         ? 'Remaining to allocate: ${formatPkr(remaining)}'
                         : 'Overpaid by: ${formatPkr(-remaining)}'),
@@ -417,10 +439,33 @@ class _CheckoutSheetState extends ConsumerState<CheckoutSheet> {
               ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Also print Kitchen Ticket (KOT)'),
+                title: const Text(BilingualLabels.printKotToggle),
                 value: _printKot,
                 onChanged: (v) => setState(() => _printKot = v),
               ),
+              if (_printKot) ...[
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      BilingualLabels.kotLanguage,
+                      style: TextStyle(fontSize: 12.5),
+                    ),
+                    SegmentedButton<KotLanguage>(
+                      segments: KotLanguage.values
+                          .map((l) => ButtonSegment(
+                                value: l,
+                                label: Text(l.label),
+                              ))
+                          .toList(),
+                      selected: {_kotLang},
+                      onSelectionChanged: (s) =>
+                          setState(() => _kotLang = s.first),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+              ],
               if (commissionStaff.isNotEmpty) ...[
                 DropdownButtonFormField<StaffMember?>(
                   initialValue: _selectedOrderTaker,
@@ -453,7 +498,7 @@ class _CheckoutSheetState extends ConsumerState<CheckoutSheet> {
                   Expanded(
                     child: OutlinedButton(
                       onPressed: _saving ? null : _parkOrder,
-                      child: const Text('Hold / Park'),
+                      child: const Text(BilingualLabels.holdPark),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -463,7 +508,9 @@ class _CheckoutSheetState extends ConsumerState<CheckoutSheet> {
                       onPressed: _saving ? null : _completeOrder,
                       icon: const Icon(Icons.print),
                       label: Text(
-                        _saving ? 'Saving...' : 'Complete & Print',
+                        _saving
+                            ? 'Saving...'
+                            : BilingualLabels.completeAndPrint,
                       ),
                     ),
                   ),

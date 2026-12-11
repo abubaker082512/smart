@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 import '../../models/pos_models.dart';
 import '../../providers/pos_providers.dart';
+import '../../utils/bilingual_labels.dart';
 import '../../utils/pkr_format.dart';
 import '../../widgets/pos_dialogs.dart';
 
@@ -118,7 +119,7 @@ class _KhataScreenState extends ConsumerState<KhataScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             const Text(
-                              'Total Receivable (Khata)',
+                              BilingualLabels.totalReceivable,
                               style: TextStyle(fontSize: 12),
                             ),
                             Text(
@@ -403,11 +404,11 @@ class _CustomerLedgerSheetState extends ConsumerState<_CustomerLedgerSheet> {
                 FilledButton.icon(
                   onPressed: () => _receivePayment(customer),
                   icon: const Icon(Icons.payments),
-                  label: const Text('Receive Credit Payment'),
+                  label: const Text(BilingualLabels.receivePayment),
                 ),
                 const Divider(height: 20),
                 const Text(
-                  'Transaction Ledger',
+                  BilingualLabels.transactionLedger,
                   style: TextStyle(fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 6),
